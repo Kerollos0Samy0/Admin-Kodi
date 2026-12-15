@@ -104,7 +104,14 @@ export default function App() {
       <header className="topbar">
         <div className="container topbar-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <strong style={{ fontSize: '1.02rem', letterSpacing: '0.03em' }}>KODI ADMIN</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} className="ltr">
+              <img
+                src="/kodi-logo.png"
+                alt="Kodi"
+                style={{ height: 22, width: 'auto', display: 'block', filter: 'brightness(0) invert(1)' }}
+              />
+              <strong style={{ fontSize: '0.96rem', letterSpacing: '0.02em' }}>Admin Kodi</strong>
+            </div>
             <div className="nav-tabs">
               <button
                 type="button"

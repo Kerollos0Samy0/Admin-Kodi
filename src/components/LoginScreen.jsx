@@ -30,8 +30,9 @@ export default function LoginScreen({ lang, onToggleLang, externalError = '' }) 
     <div className="login-page">
       <div className="login-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="brand-pill">KODI ADMIN</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }} className="ltr">
+            <img src="/kodi-logo.png" alt="Kodi" style={{ height: 26, width: 'auto', display: 'block' }} />
+            <span className="brand-pill">Admin Kodi</span>
           </div>
           <button type="button" className="btn btn-light btn-sm" onClick={onToggleLang}>
             {isAr ? 'EN' : 'عربي'}
