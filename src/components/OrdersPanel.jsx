@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus, Download, Eye, MessageCircle, Trash2, X } from 'lucide-react';
-import { ORDER_STATUSES, formatMoney, formatDateShort, toEgyptWhatsAppUrl, downloadCsv } from '../data/constants';
+import {
+  ORDER_STATUSES,
+  COLOR_HEX,
+  resolveOrderItemPhoto,
+  formatMoney,
+  formatDateShort,
+  toEgyptWhatsAppUrl,
+  downloadCsv,
+} from '../data/constants';
 import { supabase, createArtworkSignedUrl, deleteArtworkFromStorage } from '../lib/supabase';
 
 export default function OrdersPanel({ orders, lang, onRefresh }) {
@@ -256,31 +264,66 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
         <div className="orders-list">
           {filteredOrders.map((ord) => {
             const st = getStatusObj(ord.status);
-            const itemsCount = Array.isArray(ord.items)
-              ? ord.items.reduce((s, it) => s + (Number(it.quantity) || 1), 0)
-              : 1;
+            const itemsList = Array.isArray(ord.items) ? ord.items : [];
+            const itemsCount = itemsList.reduce((s, it) => s + (Number(it.quantity) || 1), 0) || 1;
+            const previewPhotos = itemsList.map((it) => resolveOrderItemPhoto(it)).filter(Boolean);
             return (
               <div key={ord.id} className="order-row">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong className="ltr">#{ord.order_number}</strong>
-                    <span className="status-badge" style={{ color: st.color, background: st.bg }}>
-                      {isAr ? st.ar : st.en}
-                    </span>
-                    {ord.has_onepiece && (
-                      <span className="status-badge" style={{ color: '#822e24', background: '#fdf2f0' }}>
-                        OnePiece
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  {previewPhotos.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {previewPhotos.slice(0, 4).map((src, pIdx) => (
+                        <img
+                          key={pIdx}
+                          src={src}
+                          alt="Product"
+                          style={{
+                            width: 46,
+                            height: 46,
+                            objectFit: 'contain',
+                            background: '#ffffff',
+                            border: '1px solid var(--border)',
+                            borderRadius: 8,
+                            padding: 2,
+                          }}
+                        />
+                      ))}
+                      {previewPhotos.length > 4 && (
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            color: 'var(--muted)',
+                            paddingInlineStart: 4,
+                          }}
+                        >
+                          +{previewPhotos.length - 4}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong className="ltr">#{ord.order_number}</strong>
+                      <span className="status-badge" style={{ color: st.color, background: st.bg }}>
+                        {isAr ? st.ar : st.en}
                       </span>
-                    )}
-                    <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
-                      {formatDateShort(ord.created_at, lang)}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>
-                    {ord.customer_name} • <span className="ltr">{ord.customer_phone}</span>
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                    {ord.governorate} • {itemsCount} {isAr ? 'قطعة' : 'item(s)'} • {ord.payment_method}
+                      {ord.has_onepiece && (
+                        <span className="status-badge" style={{ color: '#822e24', background: '#fdf2f0' }}>
+                          OnePiece
+                        </span>
+                      )}
+                      <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                        {formatDateShort(ord.created_at, lang)}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>
+                      {ord.customer_name} • <span className="ltr">{ord.customer_phone}</span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                      {ord.governorate} • {itemsCount} {isAr ? 'قطعة' : 'item(s)'} • {ord.payment_method}
+                    </div>
                   </div>
                 </div>
 
@@ -317,11 +360,11 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
         >
           <div className="modal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
                 <h2 className="ltr" style={{ fontSize: '1.15rem', fontWeight: 900 }}>
                   #{selectedOrder.order_number}
                 </h2>
-                <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
                   {formatDateShort(selectedOrder.created_at, lang)}
                 </span>
               </div>
@@ -352,65 +395,113 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
               <div>
                 <div className="field-label">{isAr ? 'القطع المطلوبة' : 'Order Items'}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {(selectedOrder.items || []).map((it, idx) => (
-                    <div key={idx} className="item-box">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
-                        <span>
-                          {it.title} ({it.quantity || 1}x)
-                        </span>
-                        <span>{formatMoney((it.unitPrice || 0) * (it.quantity || 1), lang)}</span>
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 2 }}>
-                        {[it.colorName, it.size && `${isAr ? 'مقاس' : 'Size'} ${it.size}`, it.fitLabel, it.placementLabel, it.printTheme]
-                          .filter(Boolean)
-                          .join(' • ')}
-                      </div>
-                      {it.isOnePiece && (
-                        <div style={{ fontSize: '0.78rem', color: '#822e24', marginTop: 4 }}>
-                          {it.vibe ? `${it.vibe} | ` : ''}
-                          {it.certName ? `${isAr ? 'الشهادة' : 'Cert'}: ${it.certName} | ` : ''}
-                          {it.idea ? `${isAr ? 'الفكرة' : 'Idea'}: ${it.idea}` : ''}
-                          {it.artworkEdits ? ` | ${it.artworkEdits}` : ''}
-                          {it.uploadedFileName ? ` | File: ${it.uploadedFileName}` : ''}
-                        </div>
-                      )}
-                      {it.artworkPath && artworkUrls[it.artworkPath] && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+                  {(selectedOrder.items || []).map((it, idx) => {
+                    const garmentPhoto = resolveOrderItemPhoto(it);
+                    const dotHex = it.colorId ? COLOR_HEX[it.colorId] : null;
+                    return (
+                      <div key={idx} className="item-box" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                        {garmentPhoto && (
                           <img
-                            src={artworkUrls[it.artworkPath]}
-                            alt={it.uploadedFileName || 'Artwork'}
+                            src={garmentPhoto}
+                            alt={it.title}
                             style={{
                               width: 72,
                               height: 72,
                               objectFit: 'contain',
-                              background: '#fff',
+                              background: '#ffffff',
                               border: '1px solid var(--border)',
-                              borderRadius: 8,
-                              padding: 4,
+                              borderRadius: 10,
+                              padding: 3,
+                              flexShrink: 0,
                             }}
                           />
-                          <a
-                            href={artworkUrls[it.artworkPath]}
-                            target="_blank"
-                            rel="noreferrer"
-                            download
-                            className="btn btn-light btn-sm"
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: 8 }}>
+                            <span>
+                              {it.title} ({it.quantity || 1}x)
+                            </span>
+                            <span style={{ whiteSpace: 'nowrap' }}>
+                              {formatMoney((it.unitPrice || 0) * (it.quantity || 1), lang)}
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '0.78rem',
+                              color: 'var(--muted)',
+                              marginTop: 4,
+                              display: 'flex',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: 6,
+                            }}
                           >
-                            <Download size={13} />
-                            <span>{isAr ? 'فتح / تحميل التصميم' : 'Open / Download'}</span>
-                          </a>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleDeleteOrderArtwork(idx, it.artworkPath)}
-                          >
-                            <Trash2 size={13} />
-                            <span>{isAr ? 'حذف من المساحة' : 'Free Storage'}</span>
-                          </button>
+                            {dotHex && (
+                              <span
+                                style={{
+                                  width: 12,
+                                  height: 12,
+                                  borderRadius: 999,
+                                  backgroundColor: dotHex,
+                                  border: '1px solid #d2c9be',
+                                  display: 'inline-block',
+                                }}
+                              />
+                            )}
+                            <span>
+                              {[it.colorName, it.size && `${isAr ? 'مقاس' : 'Size'} ${it.size}`, it.fitLabel, it.placementLabel, it.printTheme]
+                                .filter(Boolean)
+                                .join(' • ')}
+                            </span>
+                          </div>
+                          {it.isOnePiece && (
+                            <div style={{ fontSize: '0.78rem', color: '#822e24', marginTop: 4 }}>
+                              {it.vibe ? `${it.vibe} | ` : ''}
+                              {it.certName ? `${isAr ? 'الشهادة' : 'Cert'}: ${it.certName} | ` : ''}
+                              {it.idea ? `${isAr ? 'الفكرة' : 'Idea'}: ${it.idea}` : ''}
+                              {it.artworkEdits ? ` | ${it.artworkEdits}` : ''}
+                              {it.uploadedFileName ? ` | File: ${it.uploadedFileName}` : ''}
+                            </div>
+                          )}
+                          {it.artworkPath && artworkUrls[it.artworkPath] && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+                              <img
+                                src={artworkUrls[it.artworkPath]}
+                                alt={it.uploadedFileName || 'Artwork'}
+                                style={{
+                                  width: 72,
+                                  height: 72,
+                                  objectFit: 'contain',
+                                  background: '#fff',
+                                  border: '1px solid var(--border)',
+                                  borderRadius: 8,
+                                  padding: 4,
+                                }}
+                              />
+                              <a
+                                href={artworkUrls[it.artworkPath]}
+                                target="_blank"
+                                rel="noreferrer"
+                                download
+                                className="btn btn-light btn-sm"
+                              >
+                                <Download size={13} />
+                                <span>{isAr ? 'فتح / تحميل التصميم' : 'Open / Download'}</span>
+                              </a>
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => handleDeleteOrderArtwork(idx, it.artworkPath)}
+                              >
+                                <Trash2 size={13} />
+                                <span>{isAr ? 'حذف من المساحة' : 'Free Storage'}</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

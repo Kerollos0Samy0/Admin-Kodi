@@ -55,3 +55,65 @@ export function downloadCsv(filename, headers, rows) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+export const COLOR_HEX = {
+  olive: '#46532D',
+  plum: '#5C162B',
+  navy: '#212B46',
+  black: '#181818',
+  charcoal: '#46494E',
+  lightgray: '#C8C9CB',
+  brown: '#633725',
+  beige: '#D2BC9C',
+  offwhite: '#EAE4DA',
+  white: '#F5F5F3',
+};
+
+const CREWNECK_BACK_COLORS = new Set(['brown', 'charcoal', 'navy', 'olive', 'offwhite']);
+
+function inferColorId(item) {
+  if (item.colorId && COLOR_HEX[item.colorId]) return item.colorId;
+  const hay = `${item.colorName || ''} ${item.title || ''}`.toLowerCase();
+  if (hay.includes('navy') || hay.includes('كحلي')) return 'navy';
+  if (hay.includes('olive') || hay.includes('زيتوني')) return 'olive';
+  if (hay.includes('beige') || hay.includes('بيج')) return 'beige';
+  if (hay.includes('offwhite') || hay.includes('off-white') || hay.includes('أوف وايت')) return 'offwhite';
+  if (hay.includes('white') || hay.includes('أبيض')) return 'white';
+  if (hay.includes('light gray') || hay.includes('رمادي فاتح')) return 'lightgray';
+  if (hay.includes('charcoal') || hay.includes('رمادي')) return 'charcoal';
+  if (hay.includes('brown') || hay.includes('بني')) return 'brown';
+  if (hay.includes('plum') || hay.includes('burgundy') || hay.includes('برجندي')) return 'plum';
+  if (hay.includes('black') || hay.includes('أسود')) return 'black';
+  return null;
+}
+
+export function resolveOrderItemPhoto(item) {
+  if (!item) return null;
+  const id = `${item.id || ''} ${item.fitLabel || ''} ${item.title || ''}`.toLowerCase();
+  let folder = null;
+  if (id.includes('stonewashed') || id.includes('محجر') || id.includes('محجّر')) folder = 'stonewashed';
+  else if (id.includes('crewneck') || id.includes('كرونيك')) folder = 'crewneck';
+  else if (id.includes('oversize') || id.includes('أوفر سايز')) folder = 'oversize';
+  else if (id.includes('regular') || id.includes('classic') || id.includes('ريجولار') || id.includes('عادي')) folder = 'regular';
+
+  const color = inferColorId(item);
+  if (!folder || !color) return null;
+
+  if (folder === 'stonewashed' && color !== 'charcoal' && color !== 'lightgray') {
+    return '/mockups/stonewashed/charcoal-front.webp';
+  }
+  if (folder === 'crewneck' && (color === 'white' || color === 'plum')) {
+    return color === 'white' ? '/mockups/crewneck/offwhite-front.webp' : '/mockups/crewneck/plum-back.webp';
+  }
+
+  const wantsBack =
+    String(item.placementLabel || '').includes('الظهر') ||
+    String(item.placementLabel || '').toLowerCase().includes('back');
+
+  if (wantsBack && (folder !== 'crewneck' || CREWNECK_BACK_COLORS.has(color))) {
+    if (folder === 'crewneck' && color === 'beige') return '/mockups/crewneck/beige-front.webp';
+    return `/mockups/${folder}/${color}-back.webp`;
+  }
+
+  return `/mockups/${folder}/${color}-front.webp`;
+}
