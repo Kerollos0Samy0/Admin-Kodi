@@ -3,6 +3,7 @@ export const ORDER_STATUSES = [
   { id: 'in_progress', ar: 'قيد التنفيذ', en: 'In Progress', color: '#b45309', bg: '#fffbeb' },
   { id: 'shipped', ar: 'تم الشحن', en: 'Shipped', color: '#7c3aed', bg: '#f5f3ff' },
   { id: 'delivered', ar: 'تم التسليم', en: 'Delivered', color: '#15803d', bg: '#f0fdf4' },
+  { id: 'returned', ar: 'مرتجع', en: 'Returned', color: '#c2410c', bg: '#fff7ed' },
   { id: 'cancelled', ar: 'ملغي', en: 'Cancelled', color: '#b91c1c', bg: '#fef2f2' },
 ];
 
@@ -14,6 +15,46 @@ export const EXPENSE_CATEGORIES = [
   { id: 'shipping', ar: 'شحن ومرتجعات', en: 'Shipping / Courier' },
   { id: 'other', ar: 'مصروفات أخرى', en: 'Other' },
 ];
+
+export const ADMIN_CATALOG_PRESETS = [
+  { id: 'plain-crewneck', ar: 'كرونيك — لوجو Kodi', en: 'Crewneck — Kodi Logo', price: 550, colors: ['beige', 'navy', 'black', 'brown', 'charcoal', 'olive', 'offwhite', 'lightgray'] },
+  { id: 'regular-plain-hoodie', ar: 'هودي ريجولار — لوجو Kodi', en: 'Regular Hoodie — Kodi Logo', price: 600, colors: ['navy', 'black', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray'] },
+  { id: 'oversize-plain-hoodie', ar: 'هودي أوفر سايز — لوجو Kodi', en: 'Oversized Hoodie — Kodi Logo', price: 650, colors: ['olive', 'black', 'brown', 'charcoal', 'navy', 'plum', 'beige', 'offwhite', 'white', 'lightgray'] },
+  { id: 'stonewashed-hoodie', ar: 'هودي محجّر — لوجو Kodi', en: 'Stonewashed Hoodie — Kodi Logo', price: 700, colors: ['charcoal', 'lightgray'] },
+  { id: 'printed-crewneck', ar: 'كرونيك مطبوع', en: 'Printed Crewneck', price: 650, colors: ['brown', 'navy', 'black', 'charcoal', 'olive', 'beige', 'offwhite', 'lightgray'] },
+  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار مطبوع', en: 'Regular Printed Hoodie', price: 700, colors: ['black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray'] },
+  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز مطبوع', en: 'Oversized Printed Hoodie', price: 750, colors: ['plum', 'black', 'brown', 'charcoal', 'navy', 'olive', 'beige', 'offwhite', 'white', 'lightgray'] },
+  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر مطبوع', en: 'Stonewashed Printed Hoodie', price: 800, colors: ['lightgray', 'charcoal'] },
+];
+
+export const COLOR_HEX = {
+  olive: '#46532D',
+  plum: '#5C162B',
+  navy: '#212B46',
+  black: '#181818',
+  charcoal: '#46494E',
+  lightgray: '#C8C9CB',
+  brown: '#633725',
+  beige: '#D2BC9C',
+  offwhite: '#EAE4DA',
+  white: '#F5F5F3',
+};
+
+export const COLOR_LABELS = {
+  olive: { ar: 'أخضر زيتوني', en: 'Olive Green' },
+  plum: { ar: 'برجندي غامق', en: 'Burgundy' },
+  navy: { ar: 'كحلي', en: 'Navy Blue' },
+  black: { ar: 'أسود فحمي', en: 'Jet Black' },
+  charcoal: { ar: 'رمادي غامق', en: 'Charcoal' },
+  lightgray: { ar: 'رمادي فاتح', en: 'Light Gray' },
+  brown: { ar: 'بني شوكولاتة', en: 'Espresso Brown' },
+  beige: { ar: 'بيج', en: 'Beige' },
+  offwhite: { ar: 'أوف وايت', en: 'Off-White' },
+  white: { ar: 'أبيض', en: 'White' },
+};
+
+const LIGHT_COLOR_IDS = new Set(['beige', 'offwhite', 'white', 'lightgray']);
+const CREWNECK_BACK_COLORS = new Set(['brown', 'charcoal', 'navy', 'olive', 'offwhite']);
 
 export function formatMoney(val, lang = 'ar') {
   const num = Number(val) || 0;
@@ -56,24 +97,9 @@ export function downloadCsv(filename, headers, rows) {
   URL.revokeObjectURL(url);
 }
 
-export const COLOR_HEX = {
-  olive: '#46532D',
-  plum: '#5C162B',
-  navy: '#212B46',
-  black: '#181818',
-  charcoal: '#46494E',
-  lightgray: '#C8C9CB',
-  brown: '#633725',
-  beige: '#D2BC9C',
-  offwhite: '#EAE4DA',
-  white: '#F5F5F3',
-};
-
-const CREWNECK_BACK_COLORS = new Set(['brown', 'charcoal', 'navy', 'olive', 'offwhite']);
-
-function inferColorId(item) {
-  if (item.colorId && COLOR_HEX[item.colorId]) return item.colorId;
-  const hay = `${item.colorName || ''} ${item.title || ''}`.toLowerCase();
+export function inferColorId(item) {
+  if (item?.colorId && COLOR_HEX[item.colorId]) return item.colorId;
+  const hay = `${item?.colorName || ''} ${item?.title || ''}`.toLowerCase();
   if (hay.includes('navy') || hay.includes('كحلي')) return 'navy';
   if (hay.includes('olive') || hay.includes('زيتوني')) return 'olive';
   if (hay.includes('beige') || hay.includes('بيج')) return 'beige';
@@ -87,8 +113,8 @@ function inferColorId(item) {
   return null;
 }
 
-export function resolveOrderItemPhoto(item) {
-  if (!item) return null;
+export function resolveOrderItemVisual(item) {
+  if (!item) return { photo: null, overlayLogo: null, isLight: false };
   const id = `${item.id || ''} ${item.fitLabel || ''} ${item.title || ''}`.toLowerCase();
   let folder = null;
   if (id.includes('stonewashed') || id.includes('محجر') || id.includes('محجّر')) folder = 'stonewashed';
@@ -97,23 +123,59 @@ export function resolveOrderItemPhoto(item) {
   else if (id.includes('regular') || id.includes('classic') || id.includes('ريجولار') || id.includes('عادي')) folder = 'regular';
 
   const color = inferColorId(item);
-  if (!folder || !color) return null;
+  if (!folder || !color) return { photo: null, overlayLogo: null, isLight: false };
 
+  let photo = `/mockups/${folder}/${color}-front.webp`;
   if (folder === 'stonewashed' && color !== 'charcoal' && color !== 'lightgray') {
-    return '/mockups/stonewashed/charcoal-front.webp';
-  }
-  if (folder === 'crewneck' && (color === 'white' || color === 'plum')) {
-    return color === 'white' ? '/mockups/crewneck/offwhite-front.webp' : '/mockups/crewneck/plum-back.webp';
-  }
-
-  const wantsBack =
-    String(item.placementLabel || '').includes('الظهر') ||
-    String(item.placementLabel || '').toLowerCase().includes('back');
-
-  if (wantsBack && (folder !== 'crewneck' || CREWNECK_BACK_COLORS.has(color))) {
-    if (folder === 'crewneck' && color === 'beige') return '/mockups/crewneck/beige-front.webp';
-    return `/mockups/${folder}/${color}-back.webp`;
+    photo = '/mockups/stonewashed/charcoal-front.webp';
+  } else if (folder === 'crewneck' && (color === 'white' || color === 'plum')) {
+    photo = color === 'white' ? '/mockups/crewneck/offwhite-front.webp' : '/mockups/crewneck/plum-back.webp';
+  } else {
+    const wantsBack =
+      String(item.placementLabel || '').includes('الظهر') ||
+      String(item.placementLabel || '').toLowerCase().includes('back');
+    if (wantsBack && (folder !== 'crewneck' || CREWNECK_BACK_COLORS.has(color))) {
+      photo = folder === 'crewneck' && color === 'beige' ? '/mockups/crewneck/beige-front.webp' : `/mockups/${folder}/${color}-back.webp`;
+    }
   }
 
-  return `/mockups/${folder}/${color}-front.webp`;
+  const place = `${item.placementLabel || ''}`.toLowerCase();
+  const isSleeve = place.includes('الكم') || place.includes('sleeve');
+  const isLogoEdition = id.includes('plain') || id.includes('لوجو') || id.includes('logo');
+
+  let overlayLogo = null;
+  if (isLogoEdition && !photo.endsWith('-back.webp')) {
+    overlayLogo = isSleeve ? 'sleeve' : 'chest';
+  }
+
+  return {
+    photo,
+    overlayLogo,
+    folder,
+    isLight: LIGHT_COLOR_IDS.has(color),
+  };
+}
+
+export function playNewOrderChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.12 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.12);
+      osc.stop(now + idx * 0.12 + 0.26);
+    });
+  } catch {
+    // ignore audio restrictions before user gesture
+  }
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Package, BarChart3, RefreshCw, LogOut, Globe } from 'lucide-react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { Package, BarChart3, RefreshCw, LogOut, Globe, Bell, BellOff } from 'lucide-react';
 import { supabase, verifyAdminMembership } from './lib/supabase';
+import { playNewOrderChime } from './data/constants';
 import LoginScreen from './components/LoginScreen';
 import OrdersPanel from './components/OrdersPanel';
 import AccountingPanel from './components/AccountingPanel';
@@ -15,8 +16,17 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [toast, setToast] = useState('');
+  const toastTimerRef = useRef(null);
 
   const isAr = lang === 'ar';
+
+  const notify = useCallback((msg) => {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(''), 3200);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -70,6 +80,41 @@ export default function App() {
     });
     return () => sub?.subscription?.unsubscribe();
   }, [isAr, loadAllData]);
+
+  // Real-time orders subscription for instant live alerts
+  useEffect(() => {
+    if (!supabase || !isAdmin) return undefined;
+
+    const channel = supabase
+      .channel('kodi-orders-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new) {
+            setOrders((prev) => {
+              if (prev.some((o) => o.id === payload.new.id)) return prev;
+              return [payload.new, ...prev];
+            });
+            if (soundEnabled) playNewOrderChime();
+            notify(
+              isAr
+                ? `وصل طلب جديد #${payload.new.order_number} من ${payload.new.customer_name}`
+                : `New Order #${payload.new.order_number} from ${payload.new.customer_name}`
+            );
+          } else if (payload.eventType === 'UPDATE' && payload.new) {
+            setOrders((prev) => prev.map((o) => (o.id === payload.new.id ? payload.new : o)));
+          } else if (payload.eventType === 'DELETE' && payload.old) {
+            setOrders((prev) => prev.filter((o) => o.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin, soundEnabled, isAr, notify]);
 
   const handleLogout = async () => {
     if (!supabase) return;
@@ -135,6 +180,14 @@ export default function App() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-light btn-sm"
+              onClick={() => setSoundEnabled((p) => !p)}
+              title={isAr ? 'تنبيه صوتي للطلبات الجديدة' : 'New order sound alert'}
+            >
+              {soundEnabled ? <Bell size={14} /> : <BellOff size={14} />}
+            </button>
             <button type="button" className="btn btn-light btn-sm" onClick={loadAllData} disabled={loadingData}>
               <RefreshCw size={14} />
               <span>{loadingData ? '...' : isAr ? 'تحديث' : 'Refresh'}</span>
@@ -157,11 +210,19 @@ export default function App() {
 
       <main className="container page-main">
         {activeTab === 'orders' ? (
-          <OrdersPanel orders={orders} lang={lang} onRefresh={loadAllData} />
+          <OrdersPanel orders={orders} lang={lang} onRefresh={loadAllData} onNotify={notify} />
         ) : (
-          <AccountingPanel orders={orders} expenses={expenses} lang={lang} onRefresh={loadAllData} />
+          <AccountingPanel
+            orders={orders}
+            expenses={expenses}
+            lang={lang}
+            onRefresh={loadAllData}
+            onNotify={notify}
+          />
         )}
       </main>
+
+      {toast && <div className="toast">{toast}</div>}
     </>
   );
 }

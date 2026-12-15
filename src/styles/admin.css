@@ -335,6 +335,59 @@ textarea {
   font-size: 0.84rem;
 }
 
+.thumb-wrap {
+  position: relative;
+  flex-shrink: 0;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.thumb-wrap img.thumb-base {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  inset-inline-end: 20px;
+  z-index: 90;
+  background: var(--ink);
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+}
+
+.print-only-invoice {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-only-invoice,
+  .print-only-invoice * {
+    visibility: visible !important;
+  }
+  .print-only-invoice {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    background: #ffffff;
+    color: #111110;
+    padding: 24px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 960px) {
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);

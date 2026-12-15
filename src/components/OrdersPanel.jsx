@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Search, Plus, Download, Eye, MessageCircle, Trash2, X } from 'lucide-react';
+import { Search, Plus, Download, Eye, MessageCircle, Trash2, X, Printer } from 'lucide-react';
 import {
   ORDER_STATUSES,
+  ADMIN_CATALOG_PRESETS,
   COLOR_HEX,
-  resolveOrderItemPhoto,
+  COLOR_LABELS,
+  resolveOrderItemVisual,
   formatMoney,
   formatDateShort,
   toEgyptWhatsAppUrl,
@@ -11,10 +13,48 @@ import {
 } from '../data/constants';
 import { supabase, createArtworkSignedUrl, deleteArtworkFromStorage } from '../lib/supabase';
 
-export default function OrdersPanel({ orders, lang, onRefresh }) {
+const PAGE_SIZE = 25;
+
+function GarmentThumb({ item, size = 46 }) {
+  const { photo, overlayLogo, folder, isLight } = resolveOrderItemVisual(item);
+  if (!photo) return null;
+
+  let logoStyle = null;
+  if (overlayLogo === 'sleeve') {
+    logoStyle = {
+      position: 'absolute',
+      left: folder === 'oversize' || folder === 'stonewashed' ? '78.6%' : folder === 'crewneck' ? '78.8%' : '76%',
+      top: '80%',
+      width: '9%',
+      filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
+      pointerEvents: 'none',
+    };
+  } else if (overlayLogo === 'chest') {
+    const isCrew = folder === 'crewneck';
+    const isWide = folder === 'oversize' || folder === 'stonewashed';
+    logoStyle = {
+      position: 'absolute',
+      left: isCrew ? '44.5%' : '45.2%',
+      top: isCrew ? '22%' : isWide ? '30%' : '31%',
+      width: isCrew ? '11%' : '9.6%',
+      filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
+      pointerEvents: 'none',
+    };
+  }
+
+  return (
+    <div className="thumb-wrap" style={{ width: size, height: size, padding: size > 55 ? 3 : 2 }}>
+      <img src={photo} alt={item.title || 'Product'} className="thumb-base" />
+      {logoStyle && <img src="/kodi-logo.png" alt="" style={logoStyle} />}
+    </div>
+  );
+}
+
+export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
   const isAr = lang === 'ar';
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showManualModal, setShowManualModal] = useState(false);
 
@@ -24,6 +64,26 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
   const [editDepositPaid, setEditDepositPaid] = useState(false);
   const [artworkUrls, setArtworkUrls] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // Multi-item manual order state
+  const [mName, setMName] = useState('');
+  const [mPhone, setMPhone] = useState('');
+  const [mGov, setMGov] = useState('القاهرة والجيزة');
+  const [mAddress, setMAddress] = useState('');
+  const [mShipping, setMShipping] = useState('65');
+  const [mCost, setMCost] = useState('0');
+  const [mPayment, setMPayment] = useState('COD');
+  const [mNotes, setMNotes] = useState('');
+  const [mItems, setMItems] = useState([
+    {
+      presetId: ADMIN_CATALOG_PRESETS[1].id,
+      colorId: 'navy',
+      size: 'L',
+      quantity: 1,
+      unitPrice: ADMIN_CATALOG_PRESETS[1].price,
+    },
+  ]);
+  const [manualSaving, setManualSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -47,33 +107,6 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
     };
   }, [selectedOrder]);
 
-  const handleDeleteOrderArtwork = async (itemIndex, artworkPath) => {
-    if (!selectedOrder || !artworkPath || !supabase) return;
-    const msg = isAr ? 'حذف ملف التصميم من مساحة التخزين؟' : 'Delete artwork file from storage?';
-    if (!window.confirm(msg)) return;
-    const removed = await deleteArtworkFromStorage(artworkPath);
-    if (!removed) return;
-    const updatedItems = selectedOrder.items.map((it, idx) =>
-      idx === itemIndex ? { ...it, artworkPath: '' } : it
-    );
-    await supabase.from('orders').update({ items: updatedItems }).eq('id', selectedOrder.id);
-    setSelectedOrder({ ...selectedOrder, items: updatedItems });
-    onRefresh();
-  };
-
-  // Manual order form state
-  const [mName, setMName] = useState('');
-  const [mPhone, setMPhone] = useState('');
-  const [mGov, setMGov] = useState('القاهرة والجيزة');
-  const [mAddress, setMAddress] = useState('');
-  const [mItemTitle, setMItemTitle] = useState('');
-  const [mSubtotal, setMSubtotal] = useState('');
-  const [mShipping, setMShipping] = useState('65');
-  const [mCost, setMCost] = useState('');
-  const [mPayment, setMPayment] = useState('COD');
-  const [mNotes, setMNotes] = useState('');
-  const [manualSaving, setManualSaving] = useState(false);
-
   const openOrderDetail = (ord) => {
     setSelectedOrder(ord);
     setEditStatus(ord.status || 'new');
@@ -85,14 +118,19 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
     if (statusFilter !== 'all' && ord.status !== statusFilter) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
+      const itemText = Array.isArray(ord.items) ? ord.items.map((it) => it.title).join(' ').toLowerCase() : '';
       const hit =
         String(ord.order_number || '').toLowerCase().includes(q) ||
         String(ord.customer_name || '').toLowerCase().includes(q) ||
-        String(ord.customer_phone || '').toLowerCase().includes(q);
+        String(ord.customer_phone || '').toLowerCase().includes(q) ||
+        String(ord.governorate || '').toLowerCase().includes(q) ||
+        itemText.includes(q);
       if (!hit) return false;
     }
     return true;
   });
+
+  const shownOrders = filteredOrders.slice(0, visibleCount);
 
   const handleSaveOrderChanges = async () => {
     if (!selectedOrder || !supabase || saving) return;
@@ -109,6 +147,7 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
     setSaving(false);
     if (!error) {
       setSelectedOrder(null);
+      onNotify?.(isAr ? 'تم حفظ تعديلات الطلب ✓' : 'Order updated ✓');
       onRefresh();
     }
   };
@@ -117,18 +156,71 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
     if (!supabase) return;
     const msg = isAr ? `حذف الطلب ${ord.order_number}؟` : `Delete order ${ord.order_number}?`;
     if (!window.confirm(msg)) return;
-    await supabase.from('orders').delete().eq('id', ord.id);
-    if (selectedOrder?.id === ord.id) setSelectedOrder(null);
+    const { error } = await supabase.from('orders').delete().eq('id', ord.id);
+    if (!error) {
+      if (selectedOrder?.id === ord.id) setSelectedOrder(null);
+      onNotify?.(isAr ? `تم حذف الطلب #${ord.order_number}` : `Deleted #${ord.order_number}`);
+      onRefresh();
+    }
+  };
+
+  const handleDeleteOrderArtwork = async (itemIndex, artworkPath) => {
+    if (!selectedOrder || !artworkPath || !supabase) return;
+    const msg = isAr ? 'حذف ملف التصميم من مساحة التخزين؟' : 'Delete artwork file from storage?';
+    if (!window.confirm(msg)) return;
+    const removed = await deleteArtworkFromStorage(artworkPath);
+    if (!removed) return;
+    const updatedItems = selectedOrder.items.map((it, idx) =>
+      idx === itemIndex ? { ...it, artworkPath: '' } : it
+    );
+    await supabase.from('orders').update({ items: updatedItems }).eq('id', selectedOrder.id);
+    setSelectedOrder({ ...selectedOrder, items: updatedItems });
+    onNotify?.(isAr ? 'تم حذف الصورة وتوفير المساحة' : 'Artwork deleted from storage');
     onRefresh();
   };
 
+  const updateManualItem = (idx, patch) => {
+    setMItems((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const next = { ...row, ...patch };
+        if (patch.presetId) {
+          const p = ADMIN_CATALOG_PRESETS.find((x) => x.id === patch.presetId);
+          if (p) {
+            next.unitPrice = p.price;
+            if (!p.colors.includes(next.colorId)) next.colorId = p.colors[0];
+          }
+        }
+        return next;
+      })
+    );
+  };
+
+  const manualSubtotal = mItems.reduce(
+    (sum, it) => sum + (Math.max(0, Number(it.unitPrice) || 0) * Math.max(1, Number(it.quantity) || 1)),
+    0
+  );
+
   const handleCreateManualOrder = async (e) => {
     e.preventDefault();
-    if (!supabase || manualSaving) return;
-    const sub = Math.max(0, Number(mSubtotal) || 0);
+    if (!supabase || manualSaving || mItems.length === 0) return;
     const ship = Math.max(0, Number(mShipping) || 0);
     const cost = Math.max(0, Number(mCost) || 0);
     const orderNum = `KODI-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const builtItems = mItems.map((row) => {
+      const preset = ADMIN_CATALOG_PRESETS.find((x) => x.id === row.presetId) || ADMIN_CATALOG_PRESETS[0];
+      const colorLabel = COLOR_LABELS[row.colorId] || { ar: row.colorId, en: row.colorId };
+      return {
+        id: preset.id,
+        title: isAr ? preset.ar : preset.en,
+        quantity: Math.max(1, Number(row.quantity) || 1),
+        unitPrice: Math.max(0, Number(row.unitPrice) || 0),
+        colorId: row.colorId,
+        colorName: isAr ? colorLabel.ar : colorLabel.en,
+        size: row.size,
+      };
+    });
 
     setManualSaving(true);
     const { error } = await supabase.from('orders').insert({
@@ -140,16 +232,10 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
       address: mAddress.trim() || '-',
       payment_method: mPayment.trim(),
       notes: mNotes.trim(),
-      items: [
-        {
-          title: mItemTitle.trim() || 'Manual Order',
-          quantity: 1,
-          unitPrice: sub,
-        },
-      ],
-      subtotal: sub,
+      items: builtItems,
+      subtotal: manualSubtotal,
       shipping_cost: ship,
-      total: sub + ship,
+      total: manualSubtotal + ship,
       cost_amount: cost,
       deposit_amount: 0,
       deposit_paid: false,
@@ -162,11 +248,10 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
       setMName('');
       setMPhone('');
       setMAddress('');
-      setMItemTitle('');
-      setMSubtotal('');
-      setMCost('');
+      setMCost('0');
       setMNotes('');
       setShowManualModal(false);
+      onNotify?.(isAr ? `تم إضافة الطلب اليدوي #${orderNum}` : `Added manual order #${orderNum}`);
       onRefresh();
     }
   };
@@ -203,7 +288,10 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
           <button
             type="button"
             className={`pill-btn ${statusFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('all')}
+            onClick={() => {
+              setStatusFilter('all');
+              setVisibleCount(PAGE_SIZE);
+            }}
           >
             {isAr ? `الكل (${orders.length})` : `All (${orders.length})`}
           </button>
@@ -214,7 +302,10 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
                 key={st.id}
                 type="button"
                 className={`pill-btn ${statusFilter === st.id ? 'active' : ''}`}
-                onClick={() => setStatusFilter(st.id)}
+                onClick={() => {
+                  setStatusFilter(st.id);
+                  setVisibleCount(PAGE_SIZE);
+                }}
               >
                 {isAr ? st.ar : st.en} ({count})
               </button>
@@ -238,9 +329,12 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
               type="text"
               className="input"
               style={{ paddingInlineStart: 32 }}
-              placeholder={isAr ? 'بحث برقم الطلب / الاسم / الموبايل' : 'Search order #, name, phone'}
+              placeholder={isAr ? 'بحث برقم الطلب / الاسم / الموبايل / القطعة' : 'Search order #, name, phone, item'}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
             />
           </div>
 
@@ -262,42 +356,21 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
         </div>
       ) : (
         <div className="orders-list">
-          {filteredOrders.map((ord) => {
+          {shownOrders.map((ord) => {
             const st = getStatusObj(ord.status);
             const itemsList = Array.isArray(ord.items) ? ord.items : [];
             const itemsCount = itemsList.reduce((s, it) => s + (Number(it.quantity) || 1), 0) || 1;
-            const previewPhotos = itemsList.map((it) => resolveOrderItemPhoto(it)).filter(Boolean);
             return (
               <div key={ord.id} className="order-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  {previewPhotos.length > 0 && (
+                  {itemsList.length > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      {previewPhotos.slice(0, 4).map((src, pIdx) => (
-                        <img
-                          key={pIdx}
-                          src={src}
-                          alt="Product"
-                          style={{
-                            width: 46,
-                            height: 46,
-                            objectFit: 'contain',
-                            background: '#ffffff',
-                            border: '1px solid var(--border)',
-                            borderRadius: 8,
-                            padding: 2,
-                          }}
-                        />
+                      {itemsList.slice(0, 4).map((it, pIdx) => (
+                        <GarmentThumb key={pIdx} item={it} size={46} />
                       ))}
-                      {previewPhotos.length > 4 && (
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            color: 'var(--muted)',
-                            paddingInlineStart: 4,
-                          }}
-                        >
-                          +{previewPhotos.length - 4}
+                      {itemsList.length > 4 && (
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--muted)', paddingInlineStart: 4 }}>
+                          +{itemsList.length - 4}
                         </span>
                       )}
                     </div>
@@ -348,248 +421,309 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
               </div>
             );
           })}
+
+          {filteredOrders.length > shownOrders.length && (
+            <div style={{ textAlign: 'center', paddingTop: 6 }}>
+              <button
+                type="button"
+                className="btn btn-light"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              >
+                {isAr
+                  ? `عرض المزيد (${filteredOrders.length - shownOrders.length} متبقي)`
+                  : `Load More (${filteredOrders.length - shownOrders.length} left)`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       {selectedOrder && (
-        <div
-          className="overlay"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedOrder(null);
-          }}
-        >
-          <div className="modal">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                <h2 className="ltr" style={{ fontSize: '1.15rem', fontWeight: 900 }}>
-                  #{selectedOrder.order_number}
-                </h2>
-                <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                  {formatDateShort(selectedOrder.created_at, lang)}
-                </span>
+        <>
+          <div
+            className="overlay"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedOrder(null);
+            }}
+          >
+            <div className="modal">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                  <h2 className="ltr" style={{ fontSize: '1.15rem', fontWeight: 900 }}>
+                    #{selectedOrder.order_number}
+                  </h2>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                    {formatDateShort(selectedOrder.created_at, lang)}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() => window.print()}
+                    title={isAr ? 'طباعة فاتورة / بوليصة شحن' : 'Print Invoice / Label'}
+                  >
+                    <Printer size={15} />
+                    <span>{isAr ? 'طباعة فاتورة' : 'Print'}</span>
+                  </button>
+                  <button type="button" className="btn btn-light btn-sm" onClick={() => setSelectedOrder(null)}>
+                    <X size={16} />
+                  </button>
+                </div>
               </div>
-              <button type="button" className="btn btn-light btn-sm" onClick={() => setSelectedOrder(null)}>
-                <X size={16} />
-              </button>
-            </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="item-box">
-                <div style={{ fontWeight: 800, marginBottom: 4 }}>{selectedOrder.customer_name}</div>
-                <div>
-                  {isAr ? 'الموبايل' : 'Phone'}: <span className="ltr">{selectedOrder.customer_phone}</span>
-                </div>
-                <div>
-                  {isAr ? 'العنوان' : 'Address'}: {selectedOrder.governorate} — {selectedOrder.address}
-                </div>
-                <div>
-                  {isAr ? 'الدفع' : 'Payment'}: {selectedOrder.payment_method}
-                </div>
-                {selectedOrder.notes && (
-                  <div style={{ color: 'var(--accent)', marginTop: 4 }}>
-                    {isAr ? 'ملاحظات' : 'Notes'}: {selectedOrder.notes}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="item-box">
+                  <div style={{ fontWeight: 800, marginBottom: 4 }}>{selectedOrder.customer_name}</div>
+                  <div>
+                    {isAr ? 'الموبايل' : 'Phone'}: <span className="ltr">{selectedOrder.customer_phone}</span>
                   </div>
-                )}
-              </div>
-
-              <div>
-                <div className="field-label">{isAr ? 'القطع المطلوبة' : 'Order Items'}</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {(selectedOrder.items || []).map((it, idx) => {
-                    const garmentPhoto = resolveOrderItemPhoto(it);
-                    const dotHex = it.colorId ? COLOR_HEX[it.colorId] : null;
-                    return (
-                      <div key={idx} className="item-box" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                        {garmentPhoto && (
-                          <img
-                            src={garmentPhoto}
-                            alt={it.title}
-                            style={{
-                              width: 72,
-                              height: 72,
-                              objectFit: 'contain',
-                              background: '#ffffff',
-                              border: '1px solid var(--border)',
-                              borderRadius: 10,
-                              padding: 3,
-                              flexShrink: 0,
-                            }}
-                          />
-                        )}
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: 8 }}>
-                            <span>
-                              {it.title} ({it.quantity || 1}x)
-                            </span>
-                            <span style={{ whiteSpace: 'nowrap' }}>
-                              {formatMoney((it.unitPrice || 0) * (it.quantity || 1), lang)}
-                            </span>
-                          </div>
-                          <div
-                            style={{
-                              fontSize: '0.78rem',
-                              color: 'var(--muted)',
-                              marginTop: 4,
-                              display: 'flex',
-                              alignItems: 'center',
-                              flexWrap: 'wrap',
-                              gap: 6,
-                            }}
-                          >
-                            {dotHex && (
-                              <span
-                                style={{
-                                  width: 12,
-                                  height: 12,
-                                  borderRadius: 999,
-                                  backgroundColor: dotHex,
-                                  border: '1px solid #d2c9be',
-                                  display: 'inline-block',
-                                }}
-                              />
-                            )}
-                            <span>
-                              {[it.colorName, it.size && `${isAr ? 'مقاس' : 'Size'} ${it.size}`, it.fitLabel, it.placementLabel, it.printTheme]
-                                .filter(Boolean)
-                                .join(' • ')}
-                            </span>
-                          </div>
-                          {it.isOnePiece && (
-                            <div style={{ fontSize: '0.78rem', color: '#822e24', marginTop: 4 }}>
-                              {it.vibe ? `${it.vibe} | ` : ''}
-                              {it.certName ? `${isAr ? 'الشهادة' : 'Cert'}: ${it.certName} | ` : ''}
-                              {it.idea ? `${isAr ? 'الفكرة' : 'Idea'}: ${it.idea}` : ''}
-                              {it.artworkEdits ? ` | ${it.artworkEdits}` : ''}
-                              {it.uploadedFileName ? ` | File: ${it.uploadedFileName}` : ''}
-                            </div>
-                          )}
-                          {it.artworkPath && artworkUrls[it.artworkPath] && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
-                              <img
-                                src={artworkUrls[it.artworkPath]}
-                                alt={it.uploadedFileName || 'Artwork'}
-                                style={{
-                                  width: 72,
-                                  height: 72,
-                                  objectFit: 'contain',
-                                  background: '#fff',
-                                  border: '1px solid var(--border)',
-                                  borderRadius: 8,
-                                  padding: 4,
-                                }}
-                              />
-                              <a
-                                href={artworkUrls[it.artworkPath]}
-                                target="_blank"
-                                rel="noreferrer"
-                                download
-                                className="btn btn-light btn-sm"
-                              >
-                                <Download size={13} />
-                                <span>{isAr ? 'فتح / تحميل التصميم' : 'Open / Download'}</span>
-                              </a>
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
-                                onClick={() => handleDeleteOrderArtwork(idx, it.artworkPath)}
-                              >
-                                <Trash2 size={13} />
-                                <span>{isAr ? 'حذف من المساحة' : 'Free Storage'}</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <label className="field-label">{isAr ? 'حالة الطلب' : 'Status'}</label>
-                  <select className="select" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
-                    {ORDER_STATUSES.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {isAr ? s.ar : s.en}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="field-label">{isAr ? 'التكلفة الفعلية (ج.م)' : 'Order Cost (EGP)'}</label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="input"
-                    value={editCost}
-                    onChange={(e) => setEditCost(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 700 }}>
-                <input
-                  type="checkbox"
-                  checked={editDepositPaid}
-                  onChange={(e) => setEditDepositPaid(e.target.checked)}
-                />
-                <span>
-                  {isAr ? 'تم استلام العربون' : 'Deposit Collected'} (
-                  {formatMoney(selectedOrder.deposit_amount, lang)})
-                </span>
-              </label>
-
-              <div className="item-box" style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
-                <span>
-                  {isAr ? 'المنتجات' : 'Subtotal'}: {formatMoney(selectedOrder.subtotal, lang)} |{' '}
-                  {isAr ? 'الشحن' : 'Shipping'}: {formatMoney(selectedOrder.shipping_cost, lang)}
-                </span>
-                <span style={{ color: 'var(--accent)' }}>
-                  {isAr ? 'الإجمالي' : 'Total'}: {formatMoney(selectedOrder.total, lang)}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ flex: 1 }}
-                  disabled={saving}
-                  onClick={handleSaveOrderChanges}
-                >
-                  {saving ? (isAr ? 'جاري الحفظ...' : 'Saving...') : isAr ? 'حفظ التعديلات' : 'Save Changes'}
-                </button>
-
-                <a
-                  href={toEgyptWhatsAppUrl(
-                    selectedOrder.customer_phone,
-                    isAr
-                      ? `مرحباً ${selectedOrder.customer_name}، بخصوص طلبك #${selectedOrder.order_number} من Kodi Store`
-                      : `Hello ${selectedOrder.customer_name}, regarding your Kodi Store order #${selectedOrder.order_number}`
+                  <div>
+                    {isAr ? 'العنوان' : 'Address'}: {selectedOrder.governorate} — {selectedOrder.address}
+                  </div>
+                  <div>
+                    {isAr ? 'الدفع' : 'Payment'}: {selectedOrder.payment_method}
+                  </div>
+                  {selectedOrder.notes && (
+                    <div style={{ color: 'var(--accent)', marginTop: 4 }}>
+                      {isAr ? 'ملاحظات' : 'Notes'}: {selectedOrder.notes}
+                    </div>
                   )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-whatsapp"
-                >
-                  <MessageCircle size={16} />
-                  <span>{isAr ? 'مراسلة العميل' : 'WhatsApp'}</span>
-                </a>
+                </div>
 
-                <button type="button" className="btn btn-danger" onClick={() => handleDeleteOrder(selectedOrder)}>
-                  <Trash2 size={15} />
-                </button>
+                <div>
+                  <div className="field-label">{isAr ? 'القطع المطلوبة' : 'Order Items'}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {(selectedOrder.items || []).map((it, idx) => {
+                      const dotHex = it.colorId ? COLOR_HEX[it.colorId] : null;
+                      return (
+                        <div key={idx} className="item-box" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                          <GarmentThumb item={it} size={74} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: 8 }}>
+                              <span>
+                                {it.title} ({it.quantity || 1}x)
+                              </span>
+                              <span style={{ whiteSpace: 'nowrap' }}>
+                                {formatMoney((it.unitPrice || 0) * (it.quantity || 1), lang)}
+                              </span>
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '0.78rem',
+                                color: 'var(--muted)',
+                                marginTop: 4,
+                                display: 'flex',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: 6,
+                              }}
+                            >
+                              {dotHex && (
+                                <span
+                                  style={{
+                                    width: 12,
+                                    height: 12,
+                                    borderRadius: 999,
+                                    backgroundColor: dotHex,
+                                    border: '1px solid #d2c9be',
+                                    display: 'inline-block',
+                                  }}
+                                />
+                              )}
+                              <span>
+                                {[it.colorName, it.size && `${isAr ? 'مقاس' : 'Size'} ${it.size}`, it.fitLabel, it.placementLabel, it.printTheme]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </span>
+                            </div>
+                            {it.isOnePiece && (
+                              <div style={{ fontSize: '0.78rem', color: '#822e24', marginTop: 4 }}>
+                                {it.vibe ? `${it.vibe} | ` : ''}
+                                {it.certName ? `${isAr ? 'الشهادة' : 'Cert'}: ${it.certName} | ` : ''}
+                                {it.idea ? `${isAr ? 'الفكرة' : 'Idea'}: ${it.idea}` : ''}
+                                {it.artworkEdits ? ` | ${it.artworkEdits}` : ''}
+                                {it.uploadedFileName ? ` | File: ${it.uploadedFileName}` : ''}
+                              </div>
+                            )}
+                            {it.artworkPath && artworkUrls[it.artworkPath] && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+                                <img
+                                  src={artworkUrls[it.artworkPath]}
+                                  alt={it.uploadedFileName || 'Artwork'}
+                                  style={{
+                                    width: 72,
+                                    height: 72,
+                                    objectFit: 'contain',
+                                    background: '#fff',
+                                    border: '1px solid var(--border)',
+                                    borderRadius: 8,
+                                    padding: 4,
+                                  }}
+                                />
+                                <a
+                                  href={artworkUrls[it.artworkPath]}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  download
+                                  className="btn btn-light btn-sm"
+                                >
+                                  <Download size={13} />
+                                  <span>{isAr ? 'فتح / تحميل التصميم' : 'Open / Download'}</span>
+                                </a>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={() => handleDeleteOrderArtwork(idx, it.artworkPath)}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{isAr ? 'حذف من المساحة' : 'Free Storage'}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: 10,
+                  }}
+                >
+                  <div>
+                    <label className="field-label">{isAr ? 'حالة الطلب' : 'Status'}</label>
+                    <select className="select" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
+                      {ORDER_STATUSES.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {isAr ? s.ar : s.en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="field-label">{isAr ? 'التكلفة الفعلية (ج.م)' : 'Order Cost (EGP)'}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      className="input"
+                      value={editCost}
+                      onChange={(e) => setEditCost(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 700 }}>
+                  <input
+                    type="checkbox"
+                    checked={editDepositPaid}
+                    onChange={(e) => setEditDepositPaid(e.target.checked)}
+                  />
+                  <span>
+                    {isAr ? 'تم استلام العربون' : 'Deposit Collected'} (
+                    {formatMoney(selectedOrder.deposit_amount, lang)})
+                  </span>
+                </label>
+
+                <div className="item-box" style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+                  <span>
+                    {isAr ? 'المنتجات' : 'Subtotal'}: {formatMoney(selectedOrder.subtotal, lang)} |{' '}
+                    {isAr ? 'الشحن' : 'Shipping'}: {formatMoney(selectedOrder.shipping_cost, lang)}
+                  </span>
+                  <span style={{ color: 'var(--accent)' }}>
+                    {isAr ? 'الإجمالي' : 'Total'}: {formatMoney(selectedOrder.total, lang)}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ flex: 1 }}
+                    disabled={saving}
+                    onClick={handleSaveOrderChanges}
+                  >
+                    {saving ? (isAr ? 'جاري الحفظ...' : 'Saving...') : isAr ? 'حفظ التعديلات' : 'Save Changes'}
+                  </button>
+
+                  <a
+                    href={toEgyptWhatsAppUrl(
+                      selectedOrder.customer_phone,
+                      isAr
+                        ? `مرحباً ${selectedOrder.customer_name}، بخصوص طلبك #${selectedOrder.order_number} من Kodi Store`
+                        : `Hello ${selectedOrder.customer_name}, regarding your Kodi Store order #${selectedOrder.order_number}`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-whatsapp"
+                  >
+                    <MessageCircle size={16} />
+                    <span>{isAr ? 'مراسلة العميل' : 'WhatsApp'}</span>
+                  </a>
+
+                  <button type="button" className="btn btn-danger" onClick={() => handleDeleteOrder(selectedOrder)}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+
+          <div className="print-only-invoice" dir={isAr ? 'rtl' : 'ltr'}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #111', paddingBottom: 12, marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img src="/kodi-logo.png" alt="Kodi" style={{ height: 28, width: 'auto' }} />
+                <strong>Kodi Store — {isAr ? 'بوليصة وفاتورة شحن' : 'Shipping Invoice'}</strong>
+              </div>
+              <strong className="ltr">#{selectedOrder.order_number}</strong>
+            </div>
+            <div style={{ marginBottom: 12, lineHeight: 1.7 }}>
+              <div><strong>{isAr ? 'العميل:' : 'Customer:'}</strong> {selectedOrder.customer_name}</div>
+              <div><strong>{isAr ? 'الموبايل:' : 'Phone:'}</strong> <span className="ltr">{selectedOrder.customer_phone}</span></div>
+              <div><strong>{isAr ? 'العنوان:' : 'Address:'}</strong> {selectedOrder.governorate} — {selectedOrder.address}</div>
+              <div><strong>{isAr ? 'التاريخ:' : 'Date:'}</strong> {formatDateShort(selectedOrder.created_at, lang)}</div>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 14 }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #111', textAlign: 'start' }}>
+                  <th style={{ padding: 6 }}>{isAr ? 'القطعة' : 'Item'}</th>
+                  <th style={{ padding: 6 }}>{isAr ? 'التفاصيل' : 'Details'}</th>
+                  <th style={{ padding: 6 }}>{isAr ? 'الكمية' : 'Qty'}</th>
+                  <th style={{ padding: 6 }}>{isAr ? 'السعر' : 'Price'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(selectedOrder.items || []).map((it, idx) => (
+                  <tr key={idx} style={{ borderBottom: '1px solid #ddd' }}>
+                    <td style={{ padding: 6 }}>{it.title}</td>
+                    <td style={{ padding: 6 }}>{[it.colorName, it.size, it.placementLabel, it.printTheme].filter(Boolean).join(' • ')}</td>
+                    <td style={{ padding: 6 }}>{it.quantity || 1}</td>
+                    <td style={{ padding: 6 }}>{formatMoney((it.unitPrice || 0) * (it.quantity || 1), lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ borderTop: '2px solid #111', paddingTop: 10, display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+              <span>
+                {isAr ? 'المنتجات:' : 'Subtotal:'} {formatMoney(selectedOrder.subtotal, lang)} | {isAr ? 'الشحن:' : 'Shipping:'} {formatMoney(selectedOrder.shipping_cost, lang)}
+              </span>
+              <span>
+                {isAr ? 'المطلوب تحصيله:' : 'Amount Due:'}{' '}
+                {formatMoney(
+                  selectedOrder.deposit_paid
+                    ? Math.max(0, (Number(selectedOrder.total) || 0) - (Number(selectedOrder.deposit_amount) || 0))
+                    : selectedOrder.total,
+                  lang
+                )}
+              </span>
+            </div>
+          </div>
+        </>
       )}
 
       {showManualModal && (
@@ -602,7 +736,7 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
           <div className="modal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <h2 style={{ fontSize: '1.1rem', fontWeight: 900 }}>
-                {isAr ? 'إضافة طلب يدوي' : 'Add Manual Order'}
+                {isAr ? 'إضافة طلب يدوي متعدد القطع' : 'Add Manual Order'}
               </h2>
               <button type="button" className="btn btn-light btn-sm" onClick={() => setShowManualModal(false)}>
                 <X size={16} />
@@ -638,28 +772,105 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
               </div>
 
               <div>
-                <label className="field-label">{isAr ? 'وصف القطعة *' : 'Item Description *'}</label>
-                <input
-                  className="input"
-                  required
-                  placeholder={isAr ? 'مثال: هودي أوفر سايز أسود XL' : 'e.g. Oversized Black XL'}
-                  value={mItemTitle}
-                  onChange={(e) => setMItemTitle(e.target.value)}
-                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span className="field-label" style={{ marginBottom: 0 }}>
+                    {isAr ? 'القطع' : 'Items'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() =>
+                      setMItems((prev) => [
+                        ...prev,
+                        {
+                          presetId: ADMIN_CATALOG_PRESETS[0].id,
+                          colorId: ADMIN_CATALOG_PRESETS[0].colors[0],
+                          size: 'L',
+                          quantity: 1,
+                          unitPrice: ADMIN_CATALOG_PRESETS[0].price,
+                        },
+                      ])
+                    }
+                  >
+                    <Plus size={13} />
+                    <span>{isAr ? 'إضافة قطعة' : 'Add Item'}</span>
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {mItems.map((row, idx) => {
+                    const preset = ADMIN_CATALOG_PRESETS.find((x) => x.id === row.presetId) || ADMIN_CATALOG_PRESETS[0];
+                    return (
+                      <div key={idx} className="item-box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <select
+                            className="select"
+                            value={row.presetId}
+                            onChange={(e) => updateManualItem(idx, { presetId: e.target.value })}
+                          >
+                            {ADMIN_CATALOG_PRESETS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {isAr ? p.ar : p.en}
+                              </option>
+                            ))}
+                          </select>
+                          {mItems.length > 1 && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => setMItems((prev) => prev.filter((_, i) => i !== idx))}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.7fr 0.9fr', gap: 6 }}>
+                          <select
+                            className="select"
+                            value={row.colorId}
+                            onChange={(e) => updateManualItem(idx, { colorId: e.target.value })}
+                          >
+                            {preset.colors.map((cId) => (
+                              <option key={cId} value={cId}>
+                                {isAr ? COLOR_LABELS[cId]?.ar || cId : COLOR_LABELS[cId]?.en || cId}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            className="select ltr"
+                            value={row.size}
+                            onChange={(e) => updateManualItem(idx, { size: e.target.value })}
+                          >
+                            {['M', 'L', 'XL', '2XL', '3XL'].map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            min="1"
+                            className="input"
+                            value={row.quantity}
+                            onChange={(e) => updateManualItem(idx, { quantity: e.target.value })}
+                            title={isAr ? 'الكمية' : 'Qty'}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            className="input"
+                            value={row.unitPrice}
+                            onChange={(e) => updateManualItem(idx, { unitPrice: e.target.value })}
+                            title={isAr ? 'السعر' : 'Price'}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                <div>
-                  <label className="field-label">{isAr ? 'سعر البيع *' : 'Subtotal *'}</label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="input"
-                    required
-                    value={mSubtotal}
-                    onChange={(e) => setMSubtotal(e.target.value)}
-                  />
-                </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <div>
                   <label className="field-label">{isAr ? 'الشحن' : 'Shipping'}</label>
                   <input
@@ -685,6 +896,13 @@ export default function OrdersPanel({ orders, lang, onRefresh }) {
               <div>
                 <label className="field-label">{isAr ? 'ملاحظات' : 'Notes'}</label>
                 <textarea className="textarea" rows={2} value={mNotes} onChange={(e) => setMNotes(e.target.value)} />
+              </div>
+
+              <div className="item-box" style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+                <span>{isAr ? 'الإجمالي:' : 'Total:'}</span>
+                <span style={{ color: 'var(--accent)' }}>
+                  {formatMoney(manualSubtotal + (Number(mShipping) || 0), lang)}
+                </span>
               </div>
 
               <button type="submit" className="btn btn-primary" disabled={manualSaving}>
