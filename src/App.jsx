@@ -108,9 +108,11 @@ export default function App() {
               <img
                 src="/kodi-logo.png"
                 alt="Kodi"
-                style={{ height: 22, width: 'auto', display: 'block', filter: 'brightness(0) invert(1)' }}
+                style={{ height: 24, width: 'auto', display: 'block' }}
               />
-              <strong style={{ fontSize: '0.96rem', letterSpacing: '0.02em' }}>Admin Kodi</strong>
+              <strong style={{ fontSize: '0.96rem', letterSpacing: '0.02em', color: 'var(--ink)' }}>
+                Admin Kodi
+              </strong>
             </div>
             <div className="nav-tabs">
               <button

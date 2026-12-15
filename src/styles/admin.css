@@ -53,9 +53,9 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--dark);
-  color: #ffffff;
-  border-bottom: 1px solid #2b2724;
+  background: #ffffff;
+  color: var(--ink);
+  border-bottom: 1px solid var(--border);
 }
 
 .topbar-inner {
@@ -81,7 +81,7 @@ textarea {
 .nav-tabs {
   display: inline-flex;
   gap: 6px;
-  background: #23201e;
+  background: #f2ede6;
   padding: 4px;
   border-radius: 10px;
 }
@@ -91,7 +91,7 @@ textarea {
   align-items: center;
   gap: 6px;
   background: transparent;
-  color: #c5bdb5;
+  color: var(--muted);
   border: none;
   border-radius: 7px;
   padding: 7px 14px;
@@ -101,8 +101,8 @@ textarea {
 }
 
 .nav-tab.active {
-  background: #ffffff;
-  color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
 }
 
 .btn {
