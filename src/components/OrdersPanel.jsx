@@ -32,8 +32,8 @@ function GarmentThumb({ item, size = 46 }) {
   } else if (overlayLogo === 'leg-left') {
     logoStyle = {
       position: 'absolute',
-      left: '60.2%',
-      top: '32.2%',
+      left: '59.8%',
+      top: '24.2%',
       width: '5.5%',
       filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
       pointerEvents: 'none',
