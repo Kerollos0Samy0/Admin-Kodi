@@ -35,19 +35,34 @@ export const ADMIN_CATALOG_PRESETS = [
   { id: 'wideleg-pants', ar: 'بنطلون وايد ليج — لوجو Kodi', en: 'Wide-Leg Sweatpants — Kodi Logo', price: 600, colors: ['black', 'chanieh'] },
   { id: 'oversize-plain-hoodie', ar: 'هودي أوفر سايز — لوجو Kodi', en: 'Oversized Hoodie — Kodi Logo', price: 650, colors: HOODIE_ALL_COLORS },
   { id: 'stonewashed-hoodie', ar: 'هودي محجّر — لوجو Kodi', en: 'Stonewashed Hoodie — Kodi Logo', price: 700, colors: STONEWASHED_COLORS },
-  { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', price: 650, colors: CREWNECK_COLORS, defaultPrint: '/prints/neo-horus.png' },
-  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار بطبعة جرافيك', en: 'Regular Graphic Art Hoodie', price: 700, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/cyber-panther.png' },
-  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز بطبعة جرافيك', en: 'Oversized Graphic Art Hoodie', price: 750, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/koi-wave.png' },
-  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر بطبعة جرافيك', en: 'Stonewashed Graphic Art Hoodie', price: 800, colors: STONEWASHED_COLORS, defaultPrint: '/prints/midnight-wolf.png' },
+  { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', price: 650, colors: CREWNECK_COLORS, defaultPrint: '/prints/out-of-place-back.png' },
+  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار بطبعة جرافيك', en: 'Regular Graphic Art Hoodie', price: 700, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/no-signal-back.png' },
+  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز بطبعة جرافيك', en: 'Oversized Graphic Art Hoodie', price: 750, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/after-storm-tape-back.png' },
+  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر بطبعة جرافيك', en: 'Stonewashed Graphic Art Hoodie', price: 800, colors: STONEWASHED_COLORS, defaultPrint: '/prints/next-back.png' },
 ];
 
 export const PRINT_THEME_IMAGES = [
-  { match: ['النمر النيون', 'neon panther', 'cyber-panther'], image: '/prints/cyber-panther.png' },
-  { match: ['الصقر الفرعوني', 'neo-horus', 'horus'], image: '/prints/neo-horus.png' },
-  { match: ['تنين الأمواج', 'crimson koi', 'koi-wave'], image: '/prints/koi-wave.png' },
-  { match: ['رائد الفضاء', 'cosmic skater', 'cosmic-skate'], image: '/prints/cosmic-skate.png' },
-  { match: ['ذئب منتصف الليل', 'midnight wolf', 'midnight-wolf'], image: '/prints/midnight-wolf.png' },
-  { match: ['الأجنحة المشتعلة', 'winged chrome heart', 'winged-flame'], image: '/prints/winged-flame.png' },
+  { match: ['بلا إشارة', 'no signal', 'no-signal'], image: '/prints/no-signal-back.png', frontImage: '/prints/no-signal-front.png' },
+  { match: ['كاسيت العاصفة', 'cassette', 'after-storm-tape'], image: '/prints/after-storm-tape-back.png', frontImage: '/prints/after-storm-tape-front.png' },
+  { match: ['غارق في الأفكار', 'lost in thought', 'lost-in-thought'], image: '/prints/lost-in-thought-back.png', frontImage: '/prints/lost-in-thought-front.png' },
+  { match: ['خارج الإطار', 'out of place', 'out-of-place'], image: '/prints/out-of-place-back.png', frontImage: '/prints/out-of-place-front.png' },
+  { match: ['الخطوة القادمة', 'kodi° next', 'next —', 'next'], image: '/prints/next-back.png', frontImage: '/kodi-logo.png' },
+  { match: ['اختياراتك', 'choices'], image: '/prints/choices-back.png', frontImage: '/kodi-logo.png' },
+  { match: ['ثقل الداخل', 'weight within', 'weight-within'], image: '/prints/weight-within-back.png', frontImage: '/prints/weight-within-front.png' },
+  { match: ['الحركة الصامتة', 'silent movement', 'silent-movement'], image: '/prints/silent-movement-back.png', frontImage: '/prints/silent-movement-front.png' },
+  { match: ['شظايا', 'fragments'], image: '/prints/fragments-back.png', frontImage: '/prints/fragments-front.png' },
+  { match: ['استمر في الصعود', 'keep going', 'keep-going'], image: '/prints/keep-going-back.png', frontImage: '/prints/keep-going-front.png' },
+  { match: ['بنفسجي', 'still becoming — floral', 'still-becoming-floral'], image: '/prints/still-becoming-floral-back.png', frontImage: '/prints/still-becoming-floral-front.png' },
+  { match: ['نباتي', 'still becoming — botanical', 'still-becoming-green'], image: '/prints/still-becoming-green-back.png', frontImage: '/prints/still-becoming-green-front.png' },
+  { match: ['الجانب الآخر', 'the other side', 'the-other-side'], image: '/prints/the-other-side-back.png', frontImage: '/prints/the-other-side-front.png' },
+  { match: ['vitruvian', 'human-nature-tech'], image: '/prints/human-nature-tech-back.png', frontImage: '/prints/human-nature-tech-front.png' },
+  { match: ['نيون', 'neon', 'human-nature-neon'], image: '/prints/human-nature-neon-back.png', frontImage: '/prints/human-nature-neon-front.png' },
+  { match: ['جليد', 'ice', 'after-storm-ice'], image: '/prints/after-storm-ice-back.png', frontImage: '/prints/after-storm-ice-front.png' },
+  { match: ['اكتشف طريقك', 'find your way', 'find-your-way'], image: '/prints/find-your-way-back.png', frontImage: '/prints/find-your-way-front.png' },
+  { match: ['البوصلة الداخلية', 'inner compass', 'inner-compass'], image: '/prints/inner-compass-back.png', frontImage: '/prints/inner-compass-front.png' },
+  { match: ['ثابت على الأرض', 'stay grounded', 'stay-grounded'], image: '/prints/stay-grounded-back.png', frontImage: '/kodi-logo.png' },
+  { match: ['واقعي وثابت', 'stay real', 'grounded-real'], image: '/prints/grounded-real-back.png', frontImage: '/kodi-logo.png' },
+  { match: ['خطوط متموجة', 'lines'], image: '/prints/lines-back.png', frontImage: '/kodi-logo.png' },
 ];
 
 export const COLOR_HEX = {
@@ -150,7 +165,7 @@ export function downloadCsv(filename, headers, rows) {
 export function inferColorId(item) {
   if (item?.colorId && COLOR_HEX[item.colorId]) return item.colorId;
   const hay = `${item?.colorName || ''} ${item?.title || ''}`.toLowerCase();
-  if (hay.includes('wash-black') || hay.includes('محجر مسود') || hay.includes('stonewashed black')) return 'wash-black';
+  if (hay.includes('wash-black') || hay.includes('محجر رمادي غامق') || hay.includes('dark gray wash') || hay.includes('محجر مسود') || hay.includes('stonewashed black')) return 'wash-black';
   if (hay.includes('wash-blue') || hay.includes('محجر مزرق') || hay.includes('stonewashed blue')) return 'wash-blue';
   if (hay.includes('wash-green') || hay.includes('محجر مخضر') || hay.includes('stonewashed green')) return 'wash-green';
   if (hay.includes('chanieh') || hay.includes('chamois') || hay.includes('شانيه')) return 'chanieh';
@@ -199,6 +214,7 @@ export function resolveOrderItemVisual(item) {
   } else {
     const wantsBack =
       String(item.placementLabel || '').includes('الظهر') ||
+      String(item.placementLabel || '').includes('ضهر') ||
       String(item.placementLabel || '').toLowerCase().includes('back');
     if (wantsBack) {
       photo = `/mockups/${folder}/${color}-back.webp`;
@@ -217,11 +233,12 @@ export function resolveOrderItemVisual(item) {
   }
 
   let overlayPrint = null;
+  const isBackPhoto = photo.endsWith('-back.webp');
   if (!isLogoEdition) {
     const themeHay = `${item.printTheme || ''}`.toLowerCase();
     const matched = PRINT_THEME_IMAGES.find((p) => p.match.some((kw) => themeHay.includes(kw)));
     if (matched) {
-      overlayPrint = matched.image;
+      overlayPrint = isBackPhoto ? matched.image : (matched.frontImage || matched.image);
     } else if (!themeHay.includes('واتساب') && !themeHay.includes('whatsapp')) {
       const preset = ADMIN_CATALOG_PRESETS.find((pr) => id.includes(pr.id));
       overlayPrint = preset?.defaultPrint || null;
