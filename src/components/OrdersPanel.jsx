@@ -63,14 +63,21 @@ function GarmentThumb({ item, size = 46 }) {
   let printStyle = null;
   if (overlayPrint) {
     const isCrew = folder === 'crewneck';
+    const isStonewashedCut = folder === 'stonewashed';
+    const isOversizeCut = folder === 'oversize';
+    const backBox = isCrew
+      ? { left: '29.5%', top: '20%', width: '41%', height: '42%' }
+      : isStonewashedCut
+        ? { left: '31.5%', top: '31.5%', width: '37%', height: '39%' }
+        : isOversizeCut
+          ? { left: '31.5%', top: '35.5%', width: '37%', height: '38.5%' }
+          : { left: '32%', top: '33.2%', width: '36%', height: '37.5%' };
     printStyle = isBack
       ? {
           position: 'absolute',
-          left: '31%',
-          top: '23%',
-          width: '38%',
-          height: '38%',
+          ...backBox,
           objectFit: 'contain',
+          objectPosition: isCrew ? 'center' : 'center top',
           pointerEvents: 'none',
         }
       : {
