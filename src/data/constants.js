@@ -121,6 +121,100 @@ export const COLOR_LABELS = {
 
 const LIGHT_COLOR_IDS = new Set(['beige', 'offwhite', 'white', 'lightgray', 'chanieh', 'pink']);
 
+export const DATE_RANGE_PILLS = [
+  { id: 'all', ar: 'كل الفترات', en: 'All Time' },
+  { id: 'today', ar: 'اليوم', en: 'Today' },
+  { id: '7d', ar: 'آخر 7 أيام', en: 'Last 7 Days' },
+  { id: 'month', ar: 'هذا الشهر', en: 'This Month' },
+  { id: 'custom', ar: 'فترة مخصصة', en: 'Custom' },
+];
+
+export function getLocalDateKey(isoOrDate = new Date()) {
+  if (!isoOrDate) return '';
+  const raw = String(isoOrDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  try {
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw.slice(0, 10);
+    const yr = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const dy = String(d.getDate()).padStart(2, '0');
+    return `${yr}-${mo}-${dy}`;
+  } catch {
+    return raw.slice(0, 10);
+  }
+}
+
+export function isInDateRange(isoDateStr, rangeMode, customFrom, customTo) {
+  if (rangeMode === 'all' || !isoDateStr) return true;
+  const datePart = getLocalDateKey(isoDateStr);
+  const now = new Date();
+  const todayStr = getLocalDateKey(now);
+
+  if (rangeMode === 'today') return datePart === todayStr;
+  if (rangeMode === '7d') {
+    const past = new Date(now);
+    past.setDate(now.getDate() - 6);
+    return datePart >= getLocalDateKey(past) && datePart <= todayStr;
+  }
+  if (rangeMode === 'month') {
+    return datePart.slice(0, 7) === todayStr.slice(0, 7);
+  }
+  if (rangeMode === 'custom') {
+    if (customFrom && datePart < customFrom) return false;
+    if (customTo && datePart > customTo) return false;
+    return true;
+  }
+  return true;
+}
+
+export const VISIT_SOURCE_LABELS = {
+  direct: { ar: 'مباشر / من البايو', en: 'Direct / Link' },
+  instagram: { ar: 'إنستجرام', en: 'Instagram' },
+  tiktok: { ar: 'تيك توك', en: 'TikTok' },
+  facebook: { ar: 'فيسبوك', en: 'Facebook' },
+  whatsapp: { ar: 'واتساب', en: 'WhatsApp' },
+  google: { ar: 'جوجل', en: 'Google' },
+};
+
+export function getVisitSourceLabel(src, lang = 'ar') {
+  const key = String(src || 'direct').toLowerCase();
+  const entry = VISIT_SOURCE_LABELS[key];
+  if (entry) return lang === 'ar' ? entry.ar : entry.en;
+  return src;
+}
+
+export function summarizeVisits(visits = [], orders = []) {
+  const uniqueSet = new Set();
+  const sourceMap = new Map();
+  const deviceMap = { mobile: 0, tablet: 0, desktop: 0 };
+
+  for (const v of visits) {
+    uniqueSet.add(v.visitor_id || v.session_id || v.id);
+    const src = String(v.source || 'direct').toLowerCase();
+    sourceMap.set(src, (sourceMap.get(src) || 0) + 1);
+    const dev = v.device && Object.hasOwn(deviceMap, v.device) ? v.device : 'mobile';
+    deviceMap[dev] += 1;
+  }
+
+  const sources = Array.from(sourceMap.entries())
+    .map(([id, count]) => ({ id, count, pct: visits.length ? (count / visits.length) * 100 : 0 }))
+    .sort((a, b) => b.count - a.count);
+
+  const storeOrders = orders.filter((o) => o.source === 'store' && o.status !== 'cancelled');
+  const conversionRate = visits.length > 0 ? (storeOrders.length / visits.length) * 100 : 0;
+
+  return {
+    totalVisits: visits.length,
+    uniqueVisitors: uniqueSet.size,
+    storeOrdersCount: storeOrders.length,
+    conversionRate,
+    sources,
+    topSource: sources[0] || null,
+    devices: deviceMap,
+  };
+}
+
 export function formatMoney(val, lang = 'ar') {
   const num = Number(val) || 0;
   return `${num.toLocaleString('en-US')} ${lang === 'ar' ? 'ج.م' : 'EGP'}`;

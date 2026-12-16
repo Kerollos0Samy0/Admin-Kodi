@@ -1,30 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, Download } from 'lucide-react';
-import { EXPENSE_CATEGORIES, formatMoney, formatDateShort, downloadCsv } from '../data/constants';
+import { EXPENSE_CATEGORIES, DATE_RANGE_PILLS, isInDateRange, formatMoney, formatDateShort, downloadCsv } from '../data/constants';
 import { supabase } from '../lib/supabase';
-
-function isInDateRange(isoDateStr, rangeMode, customFrom, customTo) {
-  if (rangeMode === 'all' || !isoDateStr) return true;
-  const datePart = String(isoDateStr).slice(0, 10);
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-
-  if (rangeMode === 'today') return datePart === todayStr;
-  if (rangeMode === '7d') {
-    const past = new Date(now);
-    past.setDate(now.getDate() - 6);
-    return datePart >= past.toISOString().slice(0, 10) && datePart <= todayStr;
-  }
-  if (rangeMode === 'month') {
-    return datePart.slice(0, 7) === todayStr.slice(0, 7);
-  }
-  if (rangeMode === 'custom') {
-    if (customFrom && datePart < customFrom) return false;
-    if (customTo && datePart > customTo) return false;
-    return true;
-  }
-  return true;
-}
 
 export default function AccountingPanel({ orders, expenses, lang, onRefresh, onNotify }) {
   const isAr = lang === 'ar';
@@ -110,13 +87,7 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
     return isAr ? c.ar : c.en;
   };
 
-  const rangePills = [
-    { id: 'all', ar: 'كل الفترات', en: 'All Time' },
-    { id: 'today', ar: 'اليوم', en: 'Today' },
-    { id: '7d', ar: 'آخر 7 أيام', en: 'Last 7 Days' },
-    { id: 'month', ar: 'هذا الشهر', en: 'This Month' },
-    { id: 'custom', ar: 'فترة مخصصة', en: 'Custom' },
-  ];
+  const rangePills = DATE_RANGE_PILLS;
 
   return (
     <>

@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Package, BarChart3, RefreshCw, LogOut, Globe, Bell, BellOff } from 'lucide-react';
+import { Package, BarChart3, Eye, RefreshCw, LogOut, Globe, Bell, BellOff } from 'lucide-react';
 import { supabase, verifyAdminMembership } from './lib/supabase';
-import { playNewOrderChime } from './data/constants';
+import { playNewOrderChime, isInDateRange } from './data/constants';
 import LoginScreen from './components/LoginScreen';
 import OrdersPanel from './components/OrdersPanel';
 import AccountingPanel from './components/AccountingPanel';
+import VisitorsPanel from './components/VisitorsPanel';
 
 export default function App() {
   const [lang, setLang] = useState('ar');
@@ -15,6 +16,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('orders');
   const [orders, setOrders] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [visits, setVisits] = useState([]);
+  const [visitsReady, setVisitsReady] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [toast, setToast] = useState('');
@@ -36,12 +39,19 @@ export default function App() {
   const loadAllData = useCallback(async () => {
     if (!supabase) return;
     setLoadingData(true);
-    const [ordersRes, expensesRes] = await Promise.all([
+    const [ordersRes, expensesRes, visitsRes] = await Promise.all([
       supabase.from('orders').select('*').order('created_at', { ascending: false }),
       supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
+      supabase.from('store_visits').select('*').order('created_at', { ascending: false }).limit(5000),
     ]);
     if (!ordersRes.error && ordersRes.data) setOrders(ordersRes.data);
     if (!expensesRes.error && expensesRes.data) setExpenses(expensesRes.data);
+    if (visitsRes.error) {
+      setVisitsReady(false);
+    } else {
+      setVisitsReady(true);
+      setVisits(visitsRes.data || []);
+    }
     setLoadingData(false);
   }, []);
 
@@ -109,6 +119,20 @@ export default function App() {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'store_visits' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new) {
+            setVisits((prev) => {
+              if (prev.some((v) => v.id === payload.new.id)) return prev;
+              return [payload.new, ...prev];
+            });
+          } else if (payload.eventType === 'DELETE' && payload.old) {
+            setVisits((prev) => prev.filter((v) => v.id !== payload.old.id));
+          }
+        }
+      )
       .subscribe();
 
     return () => {
@@ -121,8 +145,11 @@ export default function App() {
     await supabase.auth.signOut();
     setOrders([]);
     setExpenses([]);
+    setVisits([]);
     setIsAdmin(false);
   };
+
+  const todayVisitCount = visits.filter((v) => isInDateRange(v.created_at, 'today')).length;
 
   if (!authChecked) {
     return (
@@ -170,6 +197,17 @@ export default function App() {
               </button>
               <button
                 type="button"
+                className={`nav-tab ${activeTab === 'visitors' ? 'active' : ''}`}
+                onClick={() => setActiveTab('visitors')}
+              >
+                <Eye size={15} />
+                <span>
+                  {isAr ? 'الزوار' : 'Visitors'}
+                  {visitsReady ? ` (${todayVisitCount})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
                 className={`nav-tab ${activeTab === 'accounting' ? 'active' : ''}`}
                 onClick={() => setActiveTab('accounting')}
               >
@@ -210,7 +248,23 @@ export default function App() {
 
       <main className="container page-main">
         {activeTab === 'orders' ? (
-          <OrdersPanel orders={orders} lang={lang} onRefresh={loadAllData} onNotify={notify} />
+          <OrdersPanel
+            orders={orders}
+            visits={visits}
+            visitsReady={visitsReady}
+            lang={lang}
+            onRefresh={loadAllData}
+            onNotify={notify}
+            onOpenVisitors={() => setActiveTab('visitors')}
+          />
+        ) : activeTab === 'visitors' ? (
+          <VisitorsPanel
+            visits={visits}
+            orders={orders}
+            visitsReady={visitsReady}
+            lang={lang}
+            onNotify={notify}
+          />
         ) : (
           <AccountingPanel
             orders={orders}
