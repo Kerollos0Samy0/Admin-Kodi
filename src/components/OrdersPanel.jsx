@@ -20,7 +20,25 @@ function GarmentThumb({ item, size = 46 }) {
   if (!photo) return null;
 
   let logoStyle = null;
-  if (overlayLogo === 'sleeve') {
+  if (overlayLogo === 'left-chest') {
+    logoStyle = {
+      position: 'absolute',
+      left: '58%',
+      top: '28.5%',
+      width: '9%',
+      filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
+      pointerEvents: 'none',
+    };
+  } else if (overlayLogo === 'leg-left') {
+    logoStyle = {
+      position: 'absolute',
+      left: '57.2%',
+      top: '29%',
+      width: '9.6%',
+      filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
+      pointerEvents: 'none',
+    };
+  } else if (overlayLogo === 'sleeve') {
     logoStyle = {
       position: 'absolute',
       left: folder === 'oversize' || folder === 'stonewashed' ? '78.6%' : folder === 'crewneck' ? '78.8%' : '76%',
