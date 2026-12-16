@@ -31,8 +31,8 @@ const STONEWASHED_COLORS = ['wash-black', 'wash-blue', 'wash-green'];
 export const ADMIN_CATALOG_PRESETS = [
   { id: 'plain-crewneck', ar: 'كرونيك — لوجو Kodi', en: 'Crewneck — Kodi Logo', price: 550, colors: CREWNECK_COLORS },
   { id: 'halfzip-pullover', ar: 'سويت شيرت نص سوستة — لوجو Kodi', en: 'Half-Zip Pullover — Kodi Logo', price: 580, colors: ['emerald', 'petrol', 'havana', 'black', 'offwhite', 'charcoal'] },
-  { id: 'wideleg-pants', ar: 'بنطلون وايد ليج — لوجو Kodi', en: 'Wide-Leg Sweatpants — Kodi Logo', price: 600, colors: ['black', 'chanieh'] },
   { id: 'regular-plain-hoodie', ar: 'هودي ريجولار — لوجو Kodi', en: 'Regular Hoodie — Kodi Logo', price: 600, colors: HOODIE_ALL_COLORS },
+  { id: 'wideleg-pants', ar: 'بنطلون وايد ليج — لوجو Kodi', en: 'Wide-Leg Sweatpants — Kodi Logo', price: 600, colors: ['black', 'chanieh'] },
   { id: 'oversize-plain-hoodie', ar: 'هودي أوفر سايز — لوجو Kodi', en: 'Oversized Hoodie — Kodi Logo', price: 650, colors: HOODIE_ALL_COLORS },
   { id: 'stonewashed-hoodie', ar: 'هودي محجّر — لوجو Kodi', en: 'Stonewashed Hoodie — Kodi Logo', price: 700, colors: STONEWASHED_COLORS },
   { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', price: 650, colors: CREWNECK_COLORS, defaultPrint: '/prints/neo-horus.png' },

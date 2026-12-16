@@ -23,18 +23,18 @@ function GarmentThumb({ item, size = 46 }) {
   if (overlayLogo === 'left-chest') {
     logoStyle = {
       position: 'absolute',
-      left: '58%',
-      top: '28.5%',
-      width: '9%',
+      left: '57.2%',
+      top: '29.2%',
+      width: '6.4%',
       filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
       pointerEvents: 'none',
     };
   } else if (overlayLogo === 'leg-left') {
     logoStyle = {
       position: 'absolute',
-      left: '57.2%',
-      top: '29%',
-      width: '9.6%',
+      left: '56.4%',
+      top: '29.5%',
+      width: '6.0%',
       filter: isLight ? 'brightness(0.12)' : 'invert(1) brightness(0.95)',
       pointerEvents: 'none',
     };
