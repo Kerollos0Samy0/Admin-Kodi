@@ -21,10 +21,19 @@ export const ADMIN_CATALOG_PRESETS = [
   { id: 'regular-plain-hoodie', ar: 'هودي ريجولار — لوجو Kodi', en: 'Regular Hoodie — Kodi Logo', price: 600, colors: ['navy', 'black', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray'] },
   { id: 'oversize-plain-hoodie', ar: 'هودي أوفر سايز — لوجو Kodi', en: 'Oversized Hoodie — Kodi Logo', price: 650, colors: ['olive', 'black', 'brown', 'charcoal', 'navy', 'plum', 'beige', 'offwhite', 'white', 'lightgray'] },
   { id: 'stonewashed-hoodie', ar: 'هودي محجّر — لوجو Kodi', en: 'Stonewashed Hoodie — Kodi Logo', price: 700, colors: ['charcoal', 'lightgray'] },
-  { id: 'printed-crewneck', ar: 'كرونيك مطبوع', en: 'Printed Crewneck', price: 650, colors: ['brown', 'navy', 'black', 'charcoal', 'olive', 'beige', 'offwhite', 'lightgray'] },
-  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار مطبوع', en: 'Regular Printed Hoodie', price: 700, colors: ['black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray'] },
-  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز مطبوع', en: 'Oversized Printed Hoodie', price: 750, colors: ['plum', 'black', 'brown', 'charcoal', 'navy', 'olive', 'beige', 'offwhite', 'white', 'lightgray'] },
-  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر مطبوع', en: 'Stonewashed Printed Hoodie', price: 800, colors: ['lightgray', 'charcoal'] },
+  { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', price: 650, colors: ['brown', 'navy', 'black', 'charcoal', 'olive', 'beige', 'offwhite', 'lightgray'], defaultPrint: '/prints/neo-horus.png' },
+  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار بطبعة جرافيك', en: 'Regular Graphic Art Hoodie', price: 700, colors: ['black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray'], defaultPrint: '/prints/cyber-panther.png' },
+  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز بطبعة جرافيك', en: 'Oversized Graphic Art Hoodie', price: 750, colors: ['plum', 'black', 'brown', 'charcoal', 'navy', 'olive', 'beige', 'offwhite', 'white', 'lightgray'], defaultPrint: '/prints/koi-wave.png' },
+  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر بطبعة جرافيك', en: 'Stonewashed Graphic Art Hoodie', price: 800, colors: ['lightgray', 'charcoal'], defaultPrint: '/prints/midnight-wolf.png' },
+];
+
+export const PRINT_THEME_IMAGES = [
+  { match: ['النمر النيون', 'neon panther', 'cyber-panther'], image: '/prints/cyber-panther.png' },
+  { match: ['الصقر الفرعوني', 'neo-horus', 'horus'], image: '/prints/neo-horus.png' },
+  { match: ['تنين الأمواج', 'crimson koi', 'koi-wave'], image: '/prints/koi-wave.png' },
+  { match: ['رائد الفضاء', 'cosmic skater', 'cosmic-skate'], image: '/prints/cosmic-skate.png' },
+  { match: ['ذئب منتصف الليل', 'midnight wolf', 'midnight-wolf'], image: '/prints/midnight-wolf.png' },
+  { match: ['الأجنحة المشتعلة', 'winged chrome heart', 'winged-flame'], image: '/prints/winged-flame.png' },
 ];
 
 export const COLOR_HEX = {
@@ -148,9 +157,23 @@ export function resolveOrderItemVisual(item) {
     overlayLogo = isSleeve ? 'sleeve' : 'chest';
   }
 
+  let overlayPrint = null;
+  if (!isLogoEdition) {
+    const themeHay = `${item.printTheme || ''}`.toLowerCase();
+    const matched = PRINT_THEME_IMAGES.find((p) => p.match.some((kw) => themeHay.includes(kw)));
+    if (matched) {
+      overlayPrint = matched.image;
+    } else if (!themeHay.includes('واتساب') && !themeHay.includes('whatsapp')) {
+      const preset = ADMIN_CATALOG_PRESETS.find((pr) => id.includes(pr.id));
+      overlayPrint = preset?.defaultPrint || null;
+    }
+  }
+
   return {
     photo,
     overlayLogo,
+    overlayPrint,
+    isBack: photo.endsWith('-back.webp'),
     folder,
     isLight: LIGHT_COLOR_IDS.has(color),
   };

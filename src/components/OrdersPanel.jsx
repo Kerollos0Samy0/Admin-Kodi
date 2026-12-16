@@ -16,7 +16,7 @@ import { supabase, createArtworkSignedUrl, deleteArtworkFromStorage } from '../l
 const PAGE_SIZE = 25;
 
 function GarmentThumb({ item, size = 46 }) {
-  const { photo, overlayLogo, folder, isLight } = resolveOrderItemVisual(item);
+  const { photo, overlayLogo, overlayPrint, isBack, folder, isLight } = resolveOrderItemVisual(item);
   if (!photo) return null;
 
   let logoStyle = null;
@@ -42,10 +42,35 @@ function GarmentThumb({ item, size = 46 }) {
     };
   }
 
+  let printStyle = null;
+  if (overlayPrint) {
+    const isCrew = folder === 'crewneck';
+    printStyle = isBack
+      ? {
+          position: 'absolute',
+          left: '31%',
+          top: '23%',
+          width: '38%',
+          height: '38%',
+          objectFit: 'contain',
+          pointerEvents: 'none',
+        }
+      : {
+          position: 'absolute',
+          left: isCrew ? '33%' : '33.5%',
+          top: isCrew ? '21%' : '29%',
+          width: isCrew ? '34%' : '33%',
+          height: isCrew ? '29%' : '27%',
+          objectFit: 'contain',
+          pointerEvents: 'none',
+        };
+  }
+
   return (
     <div className="thumb-wrap" style={{ width: size, height: size, padding: size > 55 ? 3 : 2 }}>
       <img src={photo} alt={item.title || 'Product'} className="thumb-base" />
       {logoStyle && <img src="/kodi-logo.png" alt="" style={logoStyle} />}
+      {printStyle && <img src={overlayPrint} alt="" style={printStyle} />}
     </div>
   );
 }
