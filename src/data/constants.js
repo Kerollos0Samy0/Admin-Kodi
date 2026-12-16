@@ -72,7 +72,7 @@ export const COLOR_HEX = {
   beige: '#D2BC9C',
   offwhite: '#EAE4DA',
   white: '#F5F5F3',
-  'wash-black': '#26272B',
+  'wash-black': '#45484E',
   'wash-blue': '#455D77',
   'wash-green': '#455B4A',
 };
@@ -99,7 +99,7 @@ export const COLOR_LABELS = {
   beige: { ar: 'بيج', en: 'Beige' },
   offwhite: { ar: 'أوف وايت', en: 'Off-White' },
   white: { ar: 'أبيض', en: 'White' },
-  'wash-black': { ar: 'محجر مسود', en: 'Stonewashed Black' },
+  'wash-black': { ar: 'محجر رمادي غامق', en: 'Dark Gray Wash' },
   'wash-blue': { ar: 'محجر مزرق', en: 'Stonewashed Blue' },
   'wash-green': { ar: 'محجر مخضر', en: 'Stonewashed Green' },
 };
