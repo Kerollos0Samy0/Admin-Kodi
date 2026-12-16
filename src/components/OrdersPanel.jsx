@@ -9,6 +9,7 @@ import {
   isInDateRange,
   getVisitSourceLabel,
   summarizeVisits,
+  formatDuration,
   formatMoney,
   formatDateShort,
   toEgyptWhatsAppUrl,
@@ -369,23 +370,35 @@ export default function OrdersPanel({
           </strong>
         </div>
         <div className="visitors-mini-item">
-          <span className="kpi-label">{isAr ? 'إجمالي دخلوا رابط Kodi' : 'Total Store Visits'}</span>
+          <span className="kpi-label">{isAr ? 'إجمالي دخلوا الرابط' : 'Total Visits'}</span>
           <strong>
             {visitsReady ? allVisitStats.totalVisits.toLocaleString('en-US') : isAr ? 'غير مفعّل' : 'Setup SQL'}
           </strong>
         </div>
         <div className="visitors-mini-item">
-          <span className="kpi-label">{isAr ? 'معدل التحويل' : 'Conversion'}</span>
-          <strong style={{ color: 'var(--accent)' }}>
-            {visitsReady ? `${allVisitStats.conversionRate.toFixed(1)}%` : '—'}
+          <span className="kpi-label">{isAr ? 'موبايل / ديسكتوب' : 'Mobile / Desktop'}</span>
+          <strong>
+            {visitsReady
+              ? `${allVisitStats.devices.mobile} / ${allVisitStats.devices.desktop}`
+              : '—'}
           </strong>
         </div>
         <div className="visitors-mini-item">
-          <span className="kpi-label">{isAr ? 'المصدر الأول' : 'Top Source'}</span>
+          <span className="kpi-label">{isAr ? 'متوسط البقاء' : 'Avg Time'}</span>
+          <strong>{visitsReady ? formatDuration(allVisitStats.avgDurationSec, lang) : '—'}</strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'المصدر الأول' : 'Top Channel'}</span>
           <strong>
             {visitsReady && allVisitStats.topSource
               ? `${getVisitSourceLabel(allVisitStats.topSource.id, lang)} (${allVisitStats.topSource.count})`
               : '—'}
+          </strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'التحويل' : 'Conversion'}</span>
+          <strong style={{ color: 'var(--accent)' }}>
+            {visitsReady ? `${allVisitStats.conversionRate.toFixed(1)}%` : '—'}
           </strong>
         </div>
         <span className="visitors-mini-cta">

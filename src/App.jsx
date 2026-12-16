@@ -128,6 +128,18 @@ export default function App() {
               if (prev.some((v) => v.id === payload.new.id)) return prev;
               return [payload.new, ...prev];
             });
+          } else if (payload.eventType === 'UPDATE' && payload.new) {
+            setVisits((prev) => {
+              let found = false;
+              const next = prev.map((v) => {
+                if (v.id === payload.new.id) {
+                  found = true;
+                  return { ...v, ...payload.new };
+                }
+                return v;
+              });
+              return found ? next : [payload.new, ...next];
+            });
           } else if (payload.eventType === 'DELETE' && payload.old) {
             setVisits((prev) => prev.filter((v) => v.id !== payload.old.id));
           }

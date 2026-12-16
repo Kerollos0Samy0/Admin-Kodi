@@ -168,8 +168,19 @@ export function isInDateRange(isoDateStr, rangeMode, customFrom, customTo) {
   return true;
 }
 
+export const MAIN_TRAFFIC_CHANNELS = ['whatsapp', 'instagram', 'tiktok', 'facebook'];
+
+export const CHANNEL_META = {
+  whatsapp: { id: 'whatsapp', accent: '#25d366', badge: 'WA' },
+  instagram: { id: 'instagram', accent: '#e1306c', badge: 'IG' },
+  tiktok: { id: 'tiktok', accent: '#ff0050', badge: 'TT' },
+  facebook: { id: 'facebook', accent: '#1877f2', badge: 'FB' },
+  direct: { id: 'direct', accent: '#6b655e', badge: 'LINK' },
+  google: { id: 'google', accent: '#4285f4', badge: 'GOOG' },
+};
+
 export const VISIT_SOURCE_LABELS = {
-  direct: { ar: 'مباشر / من البايو', en: 'Direct / Link' },
+  direct: { ar: 'مباشر / رابط مباشر', en: 'Direct / Link' },
   instagram: { ar: 'إنستجرام', en: 'Instagram' },
   tiktok: { ar: 'تيك توك', en: 'TikTok' },
   facebook: { ar: 'فيسبوك', en: 'Facebook' },
@@ -184,34 +195,148 @@ export function getVisitSourceLabel(src, lang = 'ar') {
   return src;
 }
 
+export function formatDuration(seconds, lang = 'ar') {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (total === 0) return lang === 'ar' ? '0 ث' : '0s';
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hrs > 0) {
+    return lang === 'ar' ? `${hrs} س ${mins} د` : `${hrs}h ${mins}m`;
+  }
+  if (mins > 0) {
+    if (secs === 0) return lang === 'ar' ? `${mins} د` : `${mins}m`;
+    return lang === 'ar' ? `${mins} د ${secs} ث` : `${mins}m ${secs}s`;
+  }
+  return lang === 'ar' ? `${secs} ث` : `${secs}s`;
+}
+
 export function summarizeVisits(visits = [], orders = []) {
   const uniqueSet = new Set();
   const sourceMap = new Map();
   const deviceMap = { mobile: 0, tablet: 0, desktop: 0 };
+  let totalDurationSec = 0;
+  let measuredDurationCount = 0;
+  let maxDurationSec = 0;
+
+  const ensureSourceBucket = (id) => {
+    if (!sourceMap.has(id)) {
+      sourceMap.set(id, {
+        id,
+        count: 0,
+        uniqueSet: new Set(),
+        durationSum: 0,
+        measuredCount: 0,
+        mobile: 0,
+        desktop: 0,
+        tablet: 0,
+      });
+    }
+    return sourceMap.get(id);
+  };
 
   for (const v of visits) {
-    uniqueSet.add(v.visitor_id || v.session_id || v.id);
+    const uid = v.visitor_id || v.session_id || v.id;
+    uniqueSet.add(uid);
+
     const src = String(v.source || 'direct').toLowerCase();
-    sourceMap.set(src, (sourceMap.get(src) || 0) + 1);
+    const bucket = ensureSourceBucket(src);
+    bucket.count += 1;
+    bucket.uniqueSet.add(uid);
+
     const dev = v.device && Object.hasOwn(deviceMap, v.device) ? v.device : 'mobile';
     deviceMap[dev] += 1;
+    bucket[dev] += 1;
+
+    const dur = Math.max(0, Math.round(Number(v.duration_seconds) || 0));
+    if (dur > 0) {
+      totalDurationSec += dur;
+      measuredDurationCount += 1;
+      bucket.durationSum += dur;
+      bucket.measuredCount += 1;
+      if (dur > maxDurationSec) maxDurationSec = dur;
+    }
   }
 
-  const sources = Array.from(sourceMap.entries())
-    .map(([id, count]) => ({ id, count, pct: visits.length ? (count / visits.length) * 100 : 0 }))
+  const formatBucket = (bucket) => ({
+    id: bucket.id,
+    count: bucket.count,
+    uniqueCount: bucket.uniqueSet.size,
+    pct: visits.length ? (bucket.count / visits.length) * 100 : 0,
+    avgDurationSec: bucket.measuredCount > 0 ? Math.round(bucket.durationSum / bucket.measuredCount) : 0,
+    measuredCount: bucket.measuredCount,
+    mobile: bucket.mobile,
+    desktop: bucket.desktop,
+    tablet: bucket.tablet,
+  });
+
+  const sources = Array.from(sourceMap.values())
+    .map(formatBucket)
     .sort((a, b) => b.count - a.count);
+
+  const mainChannelSet = new Set(MAIN_TRAFFIC_CHANNELS);
+  const channels = MAIN_TRAFFIC_CHANNELS.map((ch) => {
+    const found = sourceMap.get(ch);
+    return found
+      ? formatBucket(found)
+      : {
+          id: ch,
+          count: 0,
+          uniqueCount: 0,
+          pct: 0,
+          avgDurationSec: 0,
+          measuredCount: 0,
+          mobile: 0,
+          desktop: 0,
+          tablet: 0,
+        };
+  });
+
+  const otherAgg = {
+    id: 'direct',
+    count: 0,
+    uniqueSet: new Set(),
+    durationSum: 0,
+    measuredCount: 0,
+    mobile: 0,
+    desktop: 0,
+    tablet: 0,
+  };
+  for (const [id, b] of sourceMap.entries()) {
+    if (!mainChannelSet.has(id)) {
+      otherAgg.count += b.count;
+      for (const u of b.uniqueSet) otherAgg.uniqueSet.add(u);
+      otherAgg.durationSum += b.durationSum;
+      otherAgg.measuredCount += b.measuredCount;
+      otherAgg.mobile += b.mobile;
+      otherAgg.desktop += b.desktop;
+      otherAgg.tablet += b.tablet;
+    }
+  }
 
   const storeOrders = orders.filter((o) => o.source === 'store' && o.status !== 'cancelled');
   const conversionRate = visits.length > 0 ? (storeOrders.length / visits.length) * 100 : 0;
+  const avgDurationSec =
+    measuredDurationCount > 0 ? Math.round(totalDurationSec / measuredDurationCount) : 0;
 
   return {
     totalVisits: visits.length,
     uniqueVisitors: uniqueSet.size,
     storeOrdersCount: storeOrders.length,
     conversionRate,
+    avgDurationSec,
+    maxDurationSec,
+    measuredDurationCount,
+    channels,
+    otherChannel: formatBucket(otherAgg),
     sources,
     topSource: sources[0] || null,
-    devices: deviceMap,
+    devices: {
+      ...deviceMap,
+      mobilePct: visits.length ? Math.round((deviceMap.mobile / visits.length) * 100) : 0,
+      desktopPct: visits.length ? Math.round((deviceMap.desktop / visits.length) * 100) : 0,
+      tabletPct: visits.length ? Math.round((deviceMap.tablet / visits.length) * 100) : 0,
+    },
   };
 }
 
@@ -230,6 +355,20 @@ export function formatDateShort(isoStr, lang = 'ar') {
     });
   } catch {
     return isoStr.slice(0, 10);
+  }
+}
+
+export function formatDateTime(isoStr, lang = 'ar') {
+  if (!isoStr) return '';
+  try {
+    return new Date(isoStr).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return isoStr.slice(0, 16).replace('T', ' ');
   }
 }
 

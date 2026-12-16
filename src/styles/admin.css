@@ -337,6 +337,64 @@ textarea {
   flex-wrap: wrap;
 }
 
+.channels-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+
+.channel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.channel-badge {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.device-split-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #efe9e1;
+  overflow: hidden;
+  display: flex;
+}
+
+.device-split-seg {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
+.source-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
 .admin-table {
   width: 100%;
   border-collapse: collapse;
@@ -474,6 +532,12 @@ textarea {
   }
 }
 
+@media (max-width: 1080px) {
+  .channels-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 @media (max-width: 960px) {
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -486,6 +550,12 @@ textarea {
 @media (max-width: 640px) {
   .kpi-grid {
     grid-template-columns: 1fr;
+  }
+  .channels-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .channel-card-other {
+    grid-column: 1 / -1;
   }
   .input,
   .select,
