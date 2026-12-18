@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Package, BarChart3, Eye, RefreshCw, LogOut, Globe, Bell, BellOff } from 'lucide-react';
 import { supabase, verifyAdminMembership } from './lib/supabase';
-import { playNewOrderChime, isInDateRange } from './data/constants';
+import { playNewOrderChime, unlockOrderAudio, isInDateRange } from './data/constants';
 import LoginScreen from './components/LoginScreen';
 import OrdersPanel from './components/OrdersPanel';
 import AccountingPanel from './components/AccountingPanel';
@@ -22,8 +22,33 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [toast, setToast] = useState('');
   const toastTimerRef = useRef(null);
+  const ordersRef = useRef([]);
+  const ordersLoadedRef = useRef(false);
+  const soundRef = useRef(true);
+  const isArRef = useRef(true);
 
   const isAr = lang === 'ar';
+
+  useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
+  useEffect(() => {
+    soundRef.current = soundEnabled;
+  }, [soundEnabled]);
+  useEffect(() => {
+    isArRef.current = isAr;
+  }, [isAr]);
+
+  // Browsers block sound until the user interacts with the page once.
+  useEffect(() => {
+    const unlock = () => unlockOrderAudio();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   const notify = useCallback((msg) => {
     setToast(msg);
@@ -44,7 +69,11 @@ export default function App() {
       supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
       supabase.from('store_visits').select('*').order('created_at', { ascending: false }).limit(5000),
     ]);
-    if (!ordersRes.error && ordersRes.data) setOrders(ordersRes.data);
+    if (!ordersRes.error && ordersRes.data) {
+      setOrders(ordersRes.data);
+      ordersRef.current = ordersRes.data;
+      ordersLoadedRef.current = true;
+    }
     if (!expensesRes.error && expensesRes.data) setExpenses(expensesRes.data);
     if (visitsRes.error) {
       setVisitsReady(false);
@@ -91,6 +120,42 @@ export default function App() {
     return () => sub?.subscription?.unsubscribe();
   }, [isAr, loadAllData]);
 
+  const announceNewOrder = useCallback(
+    (order) => {
+      if (ordersRef.current.some((o) => o.id === order.id)) return;
+      ordersRef.current = [order, ...ordersRef.current];
+      setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
+      if (soundRef.current) playNewOrderChime();
+      notify(
+        isArRef.current
+          ? `وصل طلب جديد #${order.order_number} من ${order.customer_name}`
+          : `New Order #${order.order_number} from ${order.customer_name}`
+      );
+    },
+    [notify]
+  );
+
+  // Safety net: if the realtime socket silently drops (or the orders table was never
+  // added to the realtime publication), still catch new store orders every 20 seconds.
+  useEffect(() => {
+    if (!supabase || !isAdmin) return undefined;
+    const timer = setInterval(async () => {
+      if (!ordersLoadedRef.current) return;
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error || !data) return;
+      const known = new Set(ordersRef.current.map((o) => o.id));
+      data
+        .filter((o) => !known.has(o.id) && o.source === 'store')
+        .reverse()
+        .forEach(announceNewOrder);
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [isAdmin, announceNewOrder]);
+
   // Real-time orders subscription for instant live alerts
   useEffect(() => {
     if (!supabase || !isAdmin) return undefined;
@@ -102,16 +167,7 @@ export default function App() {
         { event: '*', schema: 'public', table: 'orders' },
         (payload) => {
           if (payload.eventType === 'INSERT' && payload.new) {
-            setOrders((prev) => {
-              if (prev.some((o) => o.id === payload.new.id)) return prev;
-              return [payload.new, ...prev];
-            });
-            if (soundEnabled) playNewOrderChime();
-            notify(
-              isAr
-                ? `وصل طلب جديد #${payload.new.order_number} من ${payload.new.customer_name}`
-                : `New Order #${payload.new.order_number} from ${payload.new.customer_name}`
-            );
+            announceNewOrder(payload.new);
           } else if (payload.eventType === 'UPDATE' && payload.new) {
             setOrders((prev) => prev.map((o) => (o.id === payload.new.id ? payload.new : o)));
           } else if (payload.eventType === 'DELETE' && payload.old) {
@@ -145,16 +201,22 @@ export default function App() {
           }
         }
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('[Kodi admin] realtime status:', status, err);
+        }
+      });
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [isAdmin, soundEnabled, isAr, notify]);
+  }, [isAdmin, announceNewOrder]);
 
   const handleLogout = async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
+    ordersLoadedRef.current = false;
+    ordersRef.current = [];
     setOrders([]);
     setExpenses([]);
     setVisits([]);
