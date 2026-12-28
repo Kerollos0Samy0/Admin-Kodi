@@ -1,30 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, Download } from 'lucide-react';
-import { EXPENSE_CATEGORIES, formatMoney, formatDateShort, downloadCsv } from '../data/constants';
+import { EXPENSE_CATEGORIES, formatMoney, formatDateShort, downloadCsv, isInDateRange } from '../data/constants';
 import { supabase } from '../lib/supabase';
-
-function isInDateRange(isoDateStr, rangeMode, customFrom, customTo) {
-  if (rangeMode === 'all' || !isoDateStr) return true;
-  const datePart = String(isoDateStr).slice(0, 10);
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-
-  if (rangeMode === 'today') return datePart === todayStr;
-  if (rangeMode === '7d') {
-    const past = new Date(now);
-    past.setDate(now.getDate() - 6);
-    return datePart >= past.toISOString().slice(0, 10) && datePart <= todayStr;
-  }
-  if (rangeMode === 'month') {
-    return datePart.slice(0, 7) === todayStr.slice(0, 7);
-  }
-  if (rangeMode === 'custom') {
-    if (customFrom && datePart < customFrom) return false;
-    if (customTo && datePart > customTo) return false;
-    return true;
-  }
-  return true;
-}
 
 export default function AccountingPanel({ orders, expenses, lang, onRefresh, onNotify }) {
   const isAr = lang === 'ar';
@@ -56,6 +33,14 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
   const totalExpenses = periodExpenses.reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
   const totalOutflow = orderCosts + totalExpenses + returnedLoss;
   const netProfit = netProductSales - totalOutflow;
+  const profitMarginPct = netProductSales > 0 ? Math.round((netProfit / netProductSales) * 100) : 0;
+
+  const expenseBreakdown = EXPENSE_CATEGORIES.map((cat) => ({
+    ...cat,
+    total: periodExpenses
+      .filter((ex) => ex.category === cat.id)
+      .reduce((s, ex) => s + (Number(ex.amount) || 0), 0),
+  })).filter((c) => c.total > 0);
 
   const collectedDeposits = activeOrders
     .filter((o) => o.deposit_paid)
@@ -79,13 +64,18 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
       notes: notes.trim(),
     });
     setSaving(false);
-    if (!error) {
-      setTitle('');
-      setAmount('');
-      setNotes('');
-      onNotify?.(isAr ? 'تم تسجيل المصروف بنجاح ✓' : 'Expense added ✓');
-      onRefresh();
+    if (error) {
+      onNotify?.(
+        isAr ? `تعذر حفظ المصروف: ${error.message}` : `Failed to add expense: ${error.message}`,
+        'error'
+      );
+      return;
     }
+    setTitle('');
+    setAmount('');
+    setNotes('');
+    onNotify?.(isAr ? 'تم تسجيل المصروف بنجاح ✓' : 'Expense added ✓');
+    onRefresh();
   };
 
   const handleDeleteExpense = async (ex) => {
@@ -93,10 +83,15 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
     const msg = isAr ? `حذف المصروف "${ex.title}"؟` : `Delete expense "${ex.title}"?`;
     if (!window.confirm(msg)) return;
     const { error } = await supabase.from('expenses').delete().eq('id', ex.id);
-    if (!error) {
-      onNotify?.(isAr ? 'تم حذف المصروف' : 'Expense deleted');
-      onRefresh();
+    if (error) {
+      onNotify?.(
+        isAr ? `تعذر حذف المصروف: ${error.message}` : `Failed to delete expense: ${error.message}`,
+        'error'
+      );
+      return;
     }
+    onNotify?.(isAr ? 'تم حذف المصروف' : 'Expense deleted');
+    onRefresh();
   };
 
   const handleExportExpenses = () => {
@@ -173,7 +168,9 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
         </div>
 
         <div className="card">
-          <div className="kpi-label">{isAr ? 'صافي الربح الفعلي' : 'Net Profit'}</div>
+          <div className="kpi-label">
+            {isAr ? 'صافي الربح الفعلي' : 'Net Profit'} ({profitMarginPct}%)
+          </div>
           <div className="kpi-val" style={{ color: netProfit >= 0 ? '#15803d' : '#b91c1c' }}>
             {formatMoney(netProfit, lang)}
           </div>
@@ -183,6 +180,12 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
           </div>
         </div>
       </div>
+
+      <p style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+        {isAr
+          ? 'ملاحظة محاسبية: لتجنب خصم التكلفة مرتين، أدخل إما تكلفة كل طلب داخل الطلب أو مصروفات الإنتاج بالجملة في سجل المصروفات.'
+          : 'Accounting note: to avoid double-counting COGS, enter garment/print cost either per order or as bulk production expenses in the ledger.'}
+      </p>
 
       <div className="accounting-grid">
         <div className="card">
@@ -254,6 +257,17 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
               <span>{isAr ? 'تصدير CSV' : 'Export CSV'}</span>
             </button>
           </div>
+
+          {expenseBreakdown.length > 0 && (
+            <div className="expense-breakdown-row">
+              {expenseBreakdown.map((cat) => (
+                <div key={cat.id} className="expense-breakdown-chip">
+                  <span>{isAr ? cat.ar : cat.en}:</span>
+                  <strong style={{ color: '#b45309' }}>{formatMoney(cat.total, lang)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
 
           {periodExpenses.length === 0 ? (
             <div style={{ textAlign: 'center', padding: 24, color: 'var(--muted)', fontSize: '0.86rem' }}>

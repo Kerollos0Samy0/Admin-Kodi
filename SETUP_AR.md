@@ -9,7 +9,7 @@
 ## الخطوة 1: تجهيز قاعدة البيانات في Supabase
 1. ادخل على مشروعك في [Supabase](https://supabase.com/dashboard).
 2. من القائمة الجانبية افتح **SQL Editor** ⬅️ **New Query**.
-3. انسخ محتوى الملف `Kodi-Store/supabase/schema.sql` بالكامل والصقه في المحرر واضغط **Run**.
+3. انسخ محتوى الملف `Kodi-Store/supabase/schema.sql` بالكامل والصقه في المحرر واضغط **Run** (وإذا كانت قاعدة البيانات منشأة مسبقاً، نفّذ `Kodi-Store/supabase/upgrade_v3.sql` لتفعيل التحقق من الأسعار والشحن على السيرفر).
 
 ---
 

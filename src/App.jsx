@@ -1,10 +1,12 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { Package, BarChart3, RefreshCw, LogOut, Globe, Bell, BellOff } from 'lucide-react';
+import { useEffect, useState, useCallback, useRef, lazy, Suspense } from 'react';
+import { Package, BarChart3, Boxes, RefreshCw, LogOut, Globe, Bell, BellOff } from 'lucide-react';
 import { supabase, verifyAdminMembership } from './lib/supabase';
 import { playNewOrderChime } from './data/constants';
 import LoginScreen from './components/LoginScreen';
 import OrdersPanel from './components/OrdersPanel';
-import AccountingPanel from './components/AccountingPanel';
+
+const AccountingPanel = lazy(() => import('./components/AccountingPanel'));
+const StockPanel = lazy(() => import('./components/StockPanel'));
 
 export default function App() {
   const [lang, setLang] = useState('ar');
@@ -15,17 +17,21 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('orders');
   const [orders, setOrders] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [stockRows, setStockRows] = useState([]);
+  const [stockTableReady, setStockTableReady] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState({ message: '', type: 'info' });
   const toastTimerRef = useRef(null);
+  const isArRef = useRef(lang === 'ar');
 
   const isAr = lang === 'ar';
+  isArRef.current = isAr;
 
-  const notify = useCallback((msg) => {
-    setToast(msg);
+  const notify = useCallback((message, type = 'info') => {
+    setToast({ message, type });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(''), 3200);
+    toastTimerRef.current = setTimeout(() => setToast({ message: '', type: 'info' }), 3400);
   }, []);
 
   useEffect(() => {
@@ -36,12 +42,20 @@ export default function App() {
   const loadAllData = useCallback(async () => {
     if (!supabase) return;
     setLoadingData(true);
-    const [ordersRes, expensesRes] = await Promise.all([
+    const [ordersRes, expensesRes, stockRes] = await Promise.all([
       supabase.from('orders').select('*').order('created_at', { ascending: false }),
       supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
+      supabase.from('stock_overrides').select('item_key, is_sold_out'),
     ]);
     if (!ordersRes.error && ordersRes.data) setOrders(ordersRes.data);
     if (!expensesRes.error && expensesRes.data) setExpenses(expensesRes.data);
+    if (stockRes.error) {
+      setStockTableReady(false);
+      setStockRows([]);
+    } else {
+      setStockTableReady(true);
+      setStockRows(stockRes.data || []);
+    }
     setLoadingData(false);
   }, []);
 
@@ -64,7 +78,9 @@ export default function App() {
         setSession(null);
         setIsAdmin(false);
         setAuthError(
-          isAr ? 'هذا الحساب غير مضاف في جدول admin_users.' : 'This account is not listed in admin_users.'
+          isArRef.current
+            ? 'هذا الحساب غير مضاف في جدول admin_users.'
+            : 'This account is not listed in admin_users.'
         );
       } else {
         setAuthError('');
@@ -79,7 +95,7 @@ export default function App() {
       handleSession(nextSession);
     });
     return () => sub?.subscription?.unsubscribe();
-  }, [isAr, loadAllData]);
+  }, [loadAllData]);
 
   // Real-time orders subscription for instant live alerts
   useEffect(() => {
@@ -176,6 +192,14 @@ export default function App() {
                 <BarChart3 size={15} />
                 <span>{isAr ? 'الحسابات' : 'Accounting'}</span>
               </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'stock' ? 'active' : ''}`}
+                onClick={() => setActiveTab('stock')}
+              >
+                <Boxes size={15} />
+                <span>{isAr ? 'المخزون' : 'Stock'}</span>
+              </button>
             </div>
           </div>
 
@@ -211,18 +235,46 @@ export default function App() {
       <main className="container page-main">
         {activeTab === 'orders' ? (
           <OrdersPanel orders={orders} lang={lang} onRefresh={loadAllData} onNotify={notify} />
+        ) : activeTab === 'accounting' ? (
+          <Suspense
+            fallback={
+              <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
+                {isAr ? 'جاري تحميل الحسابات...' : 'Loading accounting...'}
+              </div>
+            }
+          >
+            <AccountingPanel
+              orders={orders}
+              expenses={expenses}
+              lang={lang}
+              onRefresh={loadAllData}
+              onNotify={notify}
+            />
+          </Suspense>
         ) : (
-          <AccountingPanel
-            orders={orders}
-            expenses={expenses}
-            lang={lang}
-            onRefresh={loadAllData}
-            onNotify={notify}
-          />
+          <Suspense
+            fallback={
+              <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
+                {isAr ? 'جاري تحميل المخزون...' : 'Loading stock...'}
+              </div>
+            }
+          >
+            <StockPanel
+              stockRows={stockRows}
+              stockTableReady={stockTableReady}
+              lang={lang}
+              onRefresh={loadAllData}
+              onNotify={notify}
+            />
+          </Suspense>
         )}
       </main>
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast.message && (
+        <div className={`toast ${toast.type === 'error' ? 'toast-error' : ''}`}>
+          {toast.message}
+        </div>
+      )}
     </>
   );
 }

@@ -10,6 +10,7 @@ import {
   formatDateShort,
   toEgyptWhatsAppUrl,
   downloadCsv,
+  generateOrderId,
 } from '../data/constants';
 import { supabase, createArtworkSignedUrl, deleteArtworkFromStorage } from '../lib/supabase';
 
@@ -112,6 +113,10 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
   const [editStatus, setEditStatus] = useState('new');
   const [editCost, setEditCost] = useState('0');
   const [editDepositPaid, setEditDepositPaid] = useState(false);
+  const [editPhone, setEditPhone] = useState('');
+  const [editGov, setEditGov] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editNotes, setEditNotes] = useState('');
   const [artworkUrls, setArtworkUrls] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -124,6 +129,8 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
   const [mCost, setMCost] = useState('0');
   const [mPayment, setMPayment] = useState('COD');
   const [mNotes, setMNotes] = useState('');
+  const [mHasOnePiece, setMHasOnePiece] = useState(false);
+  const [mDepositPaid, setMDepositPaid] = useState(false);
   const [mItems, setMItems] = useState([
     {
       presetId: ADMIN_CATALOG_PRESETS[1].id,
@@ -157,11 +164,27 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
     };
   }, [selectedOrder]);
 
+  useEffect(() => {
+    if (!selectedOrder && !showManualModal) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (selectedOrder) setSelectedOrder(null);
+        else if (showManualModal) setShowManualModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedOrder, showManualModal]);
+
   const openOrderDetail = (ord) => {
     setSelectedOrder(ord);
     setEditStatus(ord.status || 'new');
     setEditCost(String(ord.cost_amount ?? 0));
     setEditDepositPaid(Boolean(ord.deposit_paid));
+    setEditPhone(ord.customer_phone || '');
+    setEditGov(ord.governorate || '');
+    setEditAddress(ord.address || '');
+    setEditNotes(ord.notes || '');
   };
 
   const filteredOrders = orders.filter((ord) => {
@@ -191,15 +214,24 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
         status: editStatus,
         cost_amount: Math.max(0, Number(editCost) || 0),
         deposit_paid: editDepositPaid,
+        customer_phone: editPhone.trim() || selectedOrder.customer_phone,
+        governorate: editGov.trim(),
+        address: editAddress.trim() || selectedOrder.address,
+        notes: editNotes.trim(),
       })
       .eq('id', selectedOrder.id);
 
     setSaving(false);
-    if (!error) {
-      setSelectedOrder(null);
-      onNotify?.(isAr ? 'تم حفظ تعديلات الطلب ✓' : 'Order updated ✓');
-      onRefresh();
+    if (error) {
+      onNotify?.(
+        isAr ? `تعذر حفظ التعديلات: ${error.message}` : `Failed to update order: ${error.message}`,
+        'error'
+      );
+      return;
     }
+    setSelectedOrder(null);
+    onNotify?.(isAr ? 'تم حفظ تعديلات الطلب ✓' : 'Order updated ✓');
+    onRefresh();
   };
 
   const handleDeleteOrder = async (ord) => {
@@ -207,11 +239,16 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
     const msg = isAr ? `حذف الطلب ${ord.order_number}؟` : `Delete order ${ord.order_number}?`;
     if (!window.confirm(msg)) return;
     const { error } = await supabase.from('orders').delete().eq('id', ord.id);
-    if (!error) {
-      if (selectedOrder?.id === ord.id) setSelectedOrder(null);
-      onNotify?.(isAr ? `تم حذف الطلب #${ord.order_number}` : `Deleted #${ord.order_number}`);
-      onRefresh();
+    if (error) {
+      onNotify?.(
+        isAr ? `تعذر حذف الطلب: ${error.message}` : `Failed to delete order: ${error.message}`,
+        'error'
+      );
+      return;
     }
+    if (selectedOrder?.id === ord.id) setSelectedOrder(null);
+    onNotify?.(isAr ? `تم حذف الطلب #${ord.order_number}` : `Deleted #${ord.order_number}`);
+    onRefresh();
   };
 
   const handleDeleteOrderArtwork = async (itemIndex, artworkPath) => {
@@ -219,11 +256,24 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
     const msg = isAr ? 'حذف ملف التصميم من مساحة التخزين؟' : 'Delete artwork file from storage?';
     if (!window.confirm(msg)) return;
     const removed = await deleteArtworkFromStorage(artworkPath);
-    if (!removed) return;
+    if (!removed) {
+      onNotify?.(
+        isAr ? 'تعذر حذف الصورة من مساحة التخزين' : 'Could not delete artwork from storage',
+        'error'
+      );
+      return;
+    }
     const updatedItems = selectedOrder.items.map((it, idx) =>
       idx === itemIndex ? { ...it, artworkPath: '' } : it
     );
-    await supabase.from('orders').update({ items: updatedItems }).eq('id', selectedOrder.id);
+    const { error } = await supabase.from('orders').update({ items: updatedItems }).eq('id', selectedOrder.id);
+    if (error) {
+      onNotify?.(
+        isAr ? `تعذر تحديث بيانات الطلب: ${error.message}` : `Failed to update item metadata: ${error.message}`,
+        'error'
+      );
+      return;
+    }
     setSelectedOrder({ ...selectedOrder, items: updatedItems });
     onNotify?.(isAr ? 'تم حذف الصورة وتوفير المساحة' : 'Artwork deleted from storage');
     onRefresh();
@@ -256,7 +306,9 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
     if (!supabase || manualSaving || mItems.length === 0) return;
     const ship = Math.max(0, Number(mShipping) || 0);
     const cost = Math.max(0, Number(mCost) || 0);
-    const orderNum = `KODI-${Math.floor(1000 + Math.random() * 9000)}`;
+    const totalAmount = manualSubtotal + ship;
+    const depositAmt = mHasOnePiece ? Math.round(totalAmount * 0.5) : 0;
+    const orderNum = generateOrderId();
 
     const builtItems = mItems.map((row) => {
       const preset = ADMIN_CATALOG_PRESETS.find((x) => x.id === row.presetId) || ADMIN_CATALOG_PRESETS[0];
@@ -269,6 +321,7 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
         colorId: row.colorId,
         colorName: isAr ? colorLabel.ar : colorLabel.en,
         size: row.size,
+        isOnePiece: mHasOnePiece,
       };
     });
 
@@ -285,25 +338,32 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
       items: builtItems,
       subtotal: manualSubtotal,
       shipping_cost: ship,
-      total: manualSubtotal + ship,
+      total: totalAmount,
       cost_amount: cost,
-      deposit_amount: 0,
-      deposit_paid: false,
-      has_onepiece: false,
+      deposit_amount: depositAmt,
+      deposit_paid: mHasOnePiece ? mDepositPaid : false,
+      has_onepiece: mHasOnePiece,
       source: 'manual',
       lang,
     });
     setManualSaving(false);
-    if (!error) {
-      setMName('');
-      setMPhone('');
-      setMAddress('');
-      setMCost('0');
-      setMNotes('');
-      setShowManualModal(false);
-      onNotify?.(isAr ? `تم إضافة الطلب اليدوي #${orderNum}` : `Added manual order #${orderNum}`);
-      onRefresh();
+    if (error) {
+      onNotify?.(
+        isAr ? `تعذر حفظ الطلب اليدوي: ${error.message}` : `Failed to save order: ${error.message}`,
+        'error'
+      );
+      return;
     }
+    setMName('');
+    setMPhone('');
+    setMAddress('');
+    setMCost('0');
+    setMNotes('');
+    setMHasOnePiece(false);
+    setMDepositPaid(false);
+    setShowManualModal(false);
+    onNotify?.(isAr ? `تم إضافة الطلب اليدوي #${orderNum}` : `Added manual order #${orderNum}`);
+    onRefresh();
   };
 
   const handleExportCsv = () => {
@@ -523,22 +583,28 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div className="item-box">
-                  <div style={{ fontWeight: 800, marginBottom: 4 }}>{selectedOrder.customer_name}</div>
-                  <div>
-                    {isAr ? 'الموبايل' : 'Phone'}: <span className="ltr">{selectedOrder.customer_phone}</span>
+                <div className="item-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontWeight: 800 }}>
+                    {selectedOrder.customer_name} • {isAr ? 'الدفع' : 'Payment'}: {selectedOrder.payment_method}
                   </div>
-                  <div>
-                    {isAr ? 'العنوان' : 'Address'}: {selectedOrder.governorate} — {selectedOrder.address}
-                  </div>
-                  <div>
-                    {isAr ? 'الدفع' : 'Payment'}: {selectedOrder.payment_method}
-                  </div>
-                  {selectedOrder.notes && (
-                    <div style={{ color: 'var(--accent)', marginTop: 4 }}>
-                      {isAr ? 'ملاحظات' : 'Notes'}: {selectedOrder.notes}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+                    <div>
+                      <label className="field-label">{isAr ? 'الموبايل' : 'Phone'}</label>
+                      <input className="input ltr" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
                     </div>
-                  )}
+                    <div>
+                      <label className="field-label">{isAr ? 'المحافظة' : 'Governorate'}</label>
+                      <input className="input" value={editGov} onChange={(e) => setEditGov(e.target.value)} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="field-label">{isAr ? 'العنوان بالتفصيل' : 'Address'}</label>
+                    <input className="input" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="field-label">{isAr ? 'ملاحظات' : 'Notes'}</label>
+                    <input className="input" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+                  </div>
                 </div>
 
                 <div>
@@ -941,6 +1007,30 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
                     onChange={(e) => setMCost(e.target.value)}
                   />
                 </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: '0.84rem', fontWeight: 700 }}>
+                  <input
+                    type="checkbox"
+                    checked={mHasOnePiece}
+                    onChange={(e) => {
+                      setMHasOnePiece(e.target.checked);
+                      if (!e.target.checked) setMDepositPaid(false);
+                    }}
+                  />
+                  <span>{isAr ? 'طلب OnePiece مخصص (عربون 50%)' : 'Custom OnePiece Order (50% Deposit)'}</span>
+                </label>
+                {mHasOnePiece && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: '0.84rem', fontWeight: 700 }}>
+                    <input
+                      type="checkbox"
+                      checked={mDepositPaid}
+                      onChange={(e) => setMDepositPaid(e.target.checked)}
+                    />
+                    <span>{isAr ? 'تم استلام العربون' : 'Deposit Collected'}</span>
+                  </label>
+                )}
               </div>
 
               <div>

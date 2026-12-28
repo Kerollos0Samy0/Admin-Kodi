@@ -1,3 +1,36 @@
+const STORE_CREWNECK_COLORS = [
+  'beige', 'navy', 'black', 'brown', 'charcoal', 'olive', 'offwhite', 'lightgray', 'plum',
+];
+const STORE_HOODIE_COLORS = [
+  'black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray',
+];
+const STORE_STONEWASHED_COLORS = ['wash-black', 'wash-blue', 'wash-green'];
+const STORE_HALFZIP_COLORS = ['emerald', 'petrol', 'havana', 'black', 'offwhite', 'charcoal'];
+const STORE_WIDELEG_COLORS = ['black', 'chanieh'];
+
+export const DEFAULT_SOLD_OUT_KEYS = {
+  'color:stonewashed-hoodie:wash-blue': true,
+  'color:onepiece-stonewashed:wash-blue': true,
+  'color:printed-stonewashed-hoodie:wash-blue': true,
+};
+
+export const STOCK_CATALOG_ITEMS = [
+  { id: 'plain-crewneck', ar: 'كرونيك — لوجو Kodi', en: 'Crewneck — Kodi Logo', group: 'store', colors: STORE_CREWNECK_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'halfzip-pullover', ar: 'سويت شيرت نص سوستة — لوجو Kodi', en: 'Half-Zip Pullover — Kodi Logo', group: 'store', colors: STORE_HALFZIP_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'regular-plain-hoodie', ar: 'هودي ريجولار — لوجو Kodi', en: 'Regular Hoodie — Kodi Logo', group: 'store', colors: ['navy', ...STORE_HOODIE_COLORS.filter((c) => c !== 'navy')], sizes: ['M', 'L', 'XL', '2XL', '3XL'] },
+  { id: 'wideleg-pants', ar: 'بنطلون وايد ليج — لوجو Kodi', en: 'Wide-Leg Sweatpants — Kodi Logo', group: 'store', colors: STORE_WIDELEG_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'oversize-plain-hoodie', ar: 'هودي أوفر سايز — لوجو Kodi', en: 'Oversized Hoodie — Kodi Logo', group: 'store', colors: ['olive', ...STORE_HOODIE_COLORS.filter((c) => c !== 'olive')], sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'stonewashed-hoodie', ar: 'هودي محجّر — لوجو Kodi', en: 'Stonewashed Hoodie — Kodi Logo', group: 'store', colors: STORE_STONEWASHED_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', group: 'store', colors: ['offwhite', ...STORE_CREWNECK_COLORS.filter((c) => c !== 'offwhite')], sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار بطبعة جرافيك', en: 'Regular Graphic Art Hoodie', group: 'store', colors: STORE_HOODIE_COLORS, sizes: ['M', 'L', 'XL', '2XL', '3XL'] },
+  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز بطبعة جرافيك', en: 'Oversized Graphic Art Hoodie', group: 'store', colors: ['plum', ...STORE_HOODIE_COLORS.filter((c) => c !== 'plum')], sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر بطبعة جرافيك', en: 'Stonewashed Graphic Art Hoodie', group: 'store', colors: STORE_STONEWASHED_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'onepiece-classic', ar: 'OnePiece — هودي عادي برايفت', en: 'OnePiece — Classic Hoodie', group: 'onepiece', colors: ['olive', ...STORE_HOODIE_COLORS.filter((c) => c !== 'olive')], sizes: ['M', 'L', 'XL', '2XL', '3XL'] },
+  { id: 'onepiece-oversize', ar: 'OnePiece — هودي أوفر سايز برايفت', en: 'OnePiece — Oversized Hoodie', group: 'onepiece', colors: STORE_HOODIE_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'onepiece-stonewashed', ar: 'OnePiece — هودي محجّر برايفت', en: 'OnePiece — Stonewashed Hoodie', group: 'onepiece', colors: STORE_STONEWASHED_COLORS, sizes: ['M', 'L', 'XL', '2XL'] },
+  { id: 'onepiece-crewneck', ar: 'OnePiece — كرونيك برايفت', en: 'OnePiece — Crewneck', group: 'onepiece', colors: ['navy', ...STORE_CREWNECK_COLORS.filter((c) => c !== 'navy')], sizes: ['M', 'L', 'XL', '2XL'] },
+];
+
 export const ORDER_STATUSES = [
   { id: 'new', ar: 'جديد', en: 'New', color: '#1d4ed8', bg: '#eff6ff' },
   { id: 'in_progress', ar: 'قيد التنفيذ', en: 'In Progress', color: '#b45309', bg: '#fffbeb' },
@@ -35,34 +68,34 @@ export const ADMIN_CATALOG_PRESETS = [
   { id: 'wideleg-pants', ar: 'بنطلون وايد ليج — لوجو Kodi', en: 'Wide-Leg Sweatpants — Kodi Logo', price: 600, colors: ['black', 'chanieh'] },
   { id: 'oversize-plain-hoodie', ar: 'هودي أوفر سايز — لوجو Kodi', en: 'Oversized Hoodie — Kodi Logo', price: 650, colors: HOODIE_ALL_COLORS },
   { id: 'stonewashed-hoodie', ar: 'هودي محجّر — لوجو Kodi', en: 'Stonewashed Hoodie — Kodi Logo', price: 700, colors: STONEWASHED_COLORS },
-  { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', price: 650, colors: CREWNECK_COLORS, defaultPrint: '/prints/out-of-place-back.png' },
-  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار بطبعة جرافيك', en: 'Regular Graphic Art Hoodie', price: 700, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/no-signal-back.png' },
-  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز بطبعة جرافيك', en: 'Oversized Graphic Art Hoodie', price: 750, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/after-storm-tape-back.png' },
-  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر بطبعة جرافيك', en: 'Stonewashed Graphic Art Hoodie', price: 800, colors: STONEWASHED_COLORS, defaultPrint: '/prints/next-back.png' },
+  { id: 'printed-crewneck', ar: 'كرونيك بطبعة جرافيك', en: 'Graphic Art Crewneck', price: 650, colors: CREWNECK_COLORS, defaultPrint: '/prints/out-of-place-back.webp' },
+  { id: 'regular-printed-hoodie', ar: 'هودي ريجولار بطبعة جرافيك', en: 'Regular Graphic Art Hoodie', price: 700, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/no-signal-back.webp' },
+  { id: 'oversize-printed-hoodie', ar: 'هودي أوفر سايز بطبعة جرافيك', en: 'Oversized Graphic Art Hoodie', price: 750, colors: HOODIE_ALL_COLORS, defaultPrint: '/prints/after-storm-tape-back.webp' },
+  { id: 'printed-stonewashed-hoodie', ar: 'هودي محجّر بطبعة جرافيك', en: 'Stonewashed Graphic Art Hoodie', price: 800, colors: STONEWASHED_COLORS, defaultPrint: '/prints/next-back.webp' },
 ];
 
 export const PRINT_THEME_IMAGES = [
-  { match: ['بلا إشارة', 'no signal', 'no-signal'], image: '/prints/no-signal-back.png', frontImage: '/prints/no-signal-front.png' },
-  { match: ['كاسيت العاصفة', 'cassette', 'after-storm-tape'], image: '/prints/after-storm-tape-back.png', frontImage: '/prints/after-storm-tape-front.png' },
-  { match: ['غارق في الأفكار', 'lost in thought', 'lost-in-thought'], image: '/prints/lost-in-thought-back.png', frontImage: '/prints/lost-in-thought-front.png' },
-  { match: ['خارج الإطار', 'out of place', 'out-of-place'], image: '/prints/out-of-place-back.png', frontImage: '/prints/out-of-place-front.png' },
-  { match: ['الخطوة القادمة', 'kodi° next', 'next —', 'next'], image: '/prints/next-back.png', frontImage: '/kodi-logo.png' },
-  { match: ['اختياراتك', 'choices'], image: '/prints/choices-back.png', frontImage: '/kodi-logo.png' },
-  { match: ['ثقل الداخل', 'weight within', 'weight-within'], image: '/prints/weight-within-back.png', frontImage: '/prints/weight-within-front.png' },
-  { match: ['الحركة الصامتة', 'silent movement', 'silent-movement'], image: '/prints/silent-movement-back.png', frontImage: '/prints/silent-movement-front.png' },
-  { match: ['شظايا', 'fragments'], image: '/prints/fragments-back.png', frontImage: '/prints/fragments-front.png' },
-  { match: ['استمر في الصعود', 'keep going', 'keep-going'], image: '/prints/keep-going-back.png', frontImage: '/prints/keep-going-front.png' },
-  { match: ['بنفسجي', 'still becoming — floral', 'still-becoming-floral'], image: '/prints/still-becoming-floral-back.png', frontImage: '/prints/still-becoming-floral-front.png' },
-  { match: ['نباتي', 'still becoming — botanical', 'still-becoming-green'], image: '/prints/still-becoming-green-back.png', frontImage: '/prints/still-becoming-green-front.png' },
-  { match: ['الجانب الآخر', 'the other side', 'the-other-side'], image: '/prints/the-other-side-back.png', frontImage: '/prints/the-other-side-front.png' },
-  { match: ['vitruvian', 'human-nature-tech'], image: '/prints/human-nature-tech-back.png', frontImage: '/prints/human-nature-tech-front.png' },
-  { match: ['نيون', 'neon', 'human-nature-neon'], image: '/prints/human-nature-neon-back.png', frontImage: '/prints/human-nature-neon-front.png' },
-  { match: ['جليد', 'ice', 'after-storm-ice'], image: '/prints/after-storm-ice-back.png', frontImage: '/prints/after-storm-ice-front.png' },
-  { match: ['اكتشف طريقك', 'find your way', 'find-your-way'], image: '/prints/find-your-way-back.png', frontImage: '/prints/find-your-way-front.png' },
-  { match: ['البوصلة الداخلية', 'inner compass', 'inner-compass'], image: '/prints/inner-compass-back.png', frontImage: '/prints/inner-compass-front.png' },
-  { match: ['ثابت على الأرض', 'stay grounded', 'stay-grounded'], image: '/prints/stay-grounded-back.png', frontImage: '/kodi-logo.png' },
-  { match: ['واقعي وثابت', 'stay real', 'grounded-real'], image: '/prints/grounded-real-back.png', frontImage: '/kodi-logo.png' },
-  { match: ['خطوط متموجة', 'lines'], image: '/prints/lines-back.png', frontImage: '/kodi-logo.png' },
+  { match: ['بلا إشارة', 'no signal', 'no-signal'], image: '/prints/no-signal-back.webp', frontImage: '/prints/no-signal-front.webp' },
+  { match: ['كاسيت العاصفة', 'cassette', 'after-storm-tape'], image: '/prints/after-storm-tape-back.webp', frontImage: '/prints/after-storm-tape-front.webp' },
+  { match: ['غارق في الأفكار', 'lost in thought', 'lost-in-thought'], image: '/prints/lost-in-thought-back.webp', frontImage: '/prints/lost-in-thought-front.webp' },
+  { match: ['خارج الإطار', 'out of place', 'out-of-place'], image: '/prints/out-of-place-back.webp', frontImage: '/prints/out-of-place-front.webp' },
+  { match: ['الخطوة القادمة', 'kodi° next', 'next —', 'next'], image: '/prints/next-back.webp', frontImage: '/kodi-logo.png' },
+  { match: ['اختياراتك', 'choices'], image: '/prints/choices-back.webp', frontImage: '/kodi-logo.png' },
+  { match: ['ثقل الداخل', 'weight within', 'weight-within'], image: '/prints/weight-within-back.webp', frontImage: '/prints/weight-within-front.webp' },
+  { match: ['الحركة الصامتة', 'silent movement', 'silent-movement'], image: '/prints/silent-movement-back.webp', frontImage: '/prints/silent-movement-front.webp' },
+  { match: ['شظايا', 'fragments'], image: '/prints/fragments-back.webp', frontImage: '/prints/fragments-front.webp' },
+  { match: ['استمر في الصعود', 'keep going', 'keep-going'], image: '/prints/keep-going-back.webp', frontImage: '/prints/keep-going-front.webp' },
+  { match: ['بنفسجي', 'still becoming — floral', 'still-becoming-floral'], image: '/prints/still-becoming-floral-back.webp', frontImage: '/prints/still-becoming-floral-front.webp' },
+  { match: ['نباتي', 'still becoming — botanical', 'still-becoming-green'], image: '/prints/still-becoming-green-back.webp', frontImage: '/prints/still-becoming-green-front.webp' },
+  { match: ['الجانب الآخر', 'the other side', 'the-other-side'], image: '/prints/the-other-side-back.webp', frontImage: '/prints/the-other-side-front.webp' },
+  { match: ['vitruvian', 'human-nature-tech'], image: '/prints/human-nature-tech-back.webp', frontImage: '/prints/human-nature-tech-front.webp' },
+  { match: ['نيون', 'neon', 'human-nature-neon'], image: '/prints/human-nature-neon-back.webp', frontImage: '/prints/human-nature-neon-front.webp' },
+  { match: ['جليد', 'ice', 'after-storm-ice'], image: '/prints/after-storm-ice-back.webp', frontImage: '/prints/after-storm-ice-front.webp' },
+  { match: ['اكتشف طريقك', 'find your way', 'find-your-way'], image: '/prints/find-your-way-back.webp', frontImage: '/prints/find-your-way-front.webp' },
+  { match: ['البوصلة الداخلية', 'inner compass', 'inner-compass'], image: '/prints/inner-compass-back.webp', frontImage: '/prints/inner-compass-front.webp' },
+  { match: ['ثابت على الأرض', 'stay grounded', 'stay-grounded'], image: '/prints/stay-grounded-back.webp', frontImage: '/kodi-logo.png' },
+  { match: ['واقعي وثابت', 'stay real', 'grounded-real'], image: '/prints/grounded-real-back.webp', frontImage: '/kodi-logo.png' },
+  { match: ['خطوط متموجة', 'lines'], image: '/prints/lines-back.webp', frontImage: '/kodi-logo.png' },
 ];
 
 export const COLOR_HEX = {
@@ -120,6 +153,51 @@ export const COLOR_LABELS = {
 };
 
 const LIGHT_COLOR_IDS = new Set(['beige', 'offwhite', 'white', 'lightgray', 'chanieh', 'pink']);
+
+const ORDER_ID_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function generateOrderId() {
+  let code = '';
+  for (let i = 0; i < 6; i += 1) {
+    code += ORDER_ID_CHARS[Math.floor(Math.random() * ORDER_ID_CHARS.length)];
+  }
+  return `KODI-${code}`;
+}
+
+export function toLocalDateKey(isoStr) {
+  if (!isoStr) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr).trim())) {
+    return String(isoStr).trim();
+  }
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function isInDateRange(isoDateStr, rangeMode, customFrom = '', customTo = '', now = new Date()) {
+  if (rangeMode === 'all' || !isoDateStr) return true;
+  const datePart = toLocalDateKey(isoDateStr);
+  const todayStr = toLocalDateKey(now);
+
+  if (rangeMode === 'today') return datePart === todayStr;
+  if (rangeMode === '7d') {
+    const past = new Date(now);
+    past.setDate(now.getDate() - 6);
+    return datePart >= toLocalDateKey(past) && datePart <= todayStr;
+  }
+  if (rangeMode === 'month') {
+    return datePart.slice(0, 7) === todayStr.slice(0, 7);
+  }
+  if (rangeMode === 'custom') {
+    if (customFrom && datePart < customFrom) return false;
+    if (customTo && datePart > customTo) return false;
+    return true;
+  }
+  return true;
+}
 
 export function formatMoney(val, lang = 'ar') {
   const num = Number(val) || 0;
