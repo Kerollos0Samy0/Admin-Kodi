@@ -1,11 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Search, Plus, Download, Eye, MessageCircle, Trash2, X, Printer } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Search, Plus, Download, Eye, MessageCircle, Trash2, X, Printer, ArrowUpRight } from 'lucide-react';
 import {
   ORDER_STATUSES,
   ADMIN_CATALOG_PRESETS,
   COLOR_HEX,
   COLOR_LABELS,
   resolveOrderItemVisual,
+  isInDateRange,
+  getVisitSourceLabel,
+  summarizeVisits,
+  formatDuration,
   formatMoney,
   formatDateShort,
   toEgyptWhatsAppUrl,
@@ -101,7 +105,15 @@ function GarmentThumb({ item, size = 46 }) {
   );
 }
 
-export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
+export default function OrdersPanel({
+  orders,
+  visits = [],
+  visitsReady = true,
+  lang,
+  onRefresh,
+  onNotify,
+  onOpenVisitors,
+}) {
   const isAr = lang === 'ar';
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -391,8 +403,70 @@ export default function OrdersPanel({ orders, lang, onRefresh, onNotify }) {
 
   const getStatusObj = (id) => ORDER_STATUSES.find((s) => s.id === id) || ORDER_STATUSES[0];
 
+  const todayVisits = useMemo(
+    () => visits.filter((v) => isInDateRange(v.created_at, 'today')),
+    [visits]
+  );
+  const allVisitStats = useMemo(() => summarizeVisits(visits, orders), [visits, orders]);
+  const todayVisitStats = useMemo(() => summarizeVisits(todayVisits, []), [todayVisits]);
+
   return (
     <>
+      <button
+        type="button"
+        className="visitors-mini-strip"
+        onClick={() => onOpenVisitors?.()}
+        title={isAr ? 'فتح تفاصيل زيارات المتجر' : 'View detailed store visitor analytics'}
+      >
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'زوار اليوم' : "Today's Visits"}</span>
+          <strong>
+            {visitsReady ? todayVisitStats.totalVisits.toLocaleString('en-US') : '—'}
+            {visitsReady && (
+              <small style={{ fontWeight: 600, color: 'var(--muted)', marginInlineStart: 5 }}>
+                ({todayVisitStats.uniqueVisitors} {isAr ? 'فريد' : 'unique'})
+              </small>
+            )}
+          </strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'إجمالي دخلوا الرابط' : 'Total Visits'}</span>
+          <strong>
+            {visitsReady ? allVisitStats.totalVisits.toLocaleString('en-US') : isAr ? 'غير مفعّل' : 'Setup SQL'}
+          </strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'موبايل / ديسكتوب' : 'Mobile / Desktop'}</span>
+          <strong>
+            {visitsReady
+              ? `${allVisitStats.devices.mobile} / ${allVisitStats.devices.desktop}`
+              : '—'}
+          </strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'متوسط البقاء' : 'Avg Time'}</span>
+          <strong>{visitsReady ? formatDuration(allVisitStats.avgDurationSec, lang) : '—'}</strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'المصدر الأول' : 'Top Channel'}</span>
+          <strong>
+            {visitsReady && allVisitStats.topSource
+              ? `${getVisitSourceLabel(allVisitStats.topSource.id, lang)} (${allVisitStats.topSource.count})`
+              : '—'}
+          </strong>
+        </div>
+        <div className="visitors-mini-item">
+          <span className="kpi-label">{isAr ? 'التحويل' : 'Conversion'}</span>
+          <strong style={{ color: 'var(--accent)' }}>
+            {visitsReady ? `${allVisitStats.conversionRate.toFixed(1)}%` : '—'}
+          </strong>
+        </div>
+        <span className="visitors-mini-cta">
+          <span>{isAr ? 'التفاصيل' : 'Analytics'}</span>
+          <ArrowUpRight size={14} />
+        </span>
+      </button>
+
       <div className="toolbar">
         <div className="filter-pills">
           <button

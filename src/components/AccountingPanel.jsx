@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Trash2, Download } from 'lucide-react';
-import { EXPENSE_CATEGORIES, formatMoney, formatDateShort, downloadCsv, isInDateRange } from '../data/constants';
+import { EXPENSE_CATEGORIES, DATE_RANGE_PILLS, isInDateRange, formatMoney, formatDateShort, downloadCsv } from '../data/constants';
 import { supabase } from '../lib/supabase';
 
 export default function AccountingPanel({ orders, expenses, lang, onRefresh, onNotify }) {
@@ -105,13 +105,7 @@ export default function AccountingPanel({ orders, expenses, lang, onRefresh, onN
     return isAr ? c.ar : c.en;
   };
 
-  const rangePills = [
-    { id: 'all', ar: 'كل الفترات', en: 'All Time' },
-    { id: 'today', ar: 'اليوم', en: 'Today' },
-    { id: '7d', ar: 'آخر 7 أيام', en: 'Last 7 Days' },
-    { id: 'month', ar: 'هذا الشهر', en: 'This Month' },
-    { id: 'custom', ar: 'فترة مخصصة', en: 'Custom' },
-  ];
+  const rangePills = DATE_RANGE_PILLS;
 
   return (
     <>
