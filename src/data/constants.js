@@ -2,7 +2,7 @@ const STORE_CREWNECK_COLORS = [
   'beige', 'navy', 'black', 'brown', 'charcoal', 'olive', 'offwhite', 'lightgray', 'plum',
 ];
 const STORE_HOODIE_COLORS = [
-  'black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray',
+  'black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'fuchsia', 'pink', 'mauve', 'beige', 'offwhite', 'white', 'lightgray',
 ];
 const STORE_STONEWASHED_COLORS = ['wash-black', 'wash-blue', 'wash-green'];
 const STORE_HALFZIP_COLORS = ['emerald', 'petrol', 'havana', 'black', 'offwhite', 'charcoal'];
@@ -56,7 +56,7 @@ const CREWNECK_COLORS = [
 
 const HOODIE_ALL_COLORS = [
   'black', 'navy', 'brown', 'charcoal', 'olive', 'plum', 'beige', 'offwhite', 'white', 'lightgray',
-  'petrol', 'royal', 'purple', 'fuchsia', 'pink', 'sage', 'mocha',
+  'petrol', 'royal', 'purple', 'fuchsia', 'pink', 'mauve', 'sage', 'mocha',
 ];
 
 const STONEWASHED_COLORS = ['wash-black', 'wash-blue', 'wash-green'];
@@ -114,6 +114,7 @@ export const COLOR_HEX = {
   purple: '#4E247E',
   fuchsia: '#B01660',
   pink: '#E49AA8',
+  mauve: '#C7A6D4',
   brown: '#633725',
   havana: '#7C3A1C',
   mocha: '#A69886',
@@ -140,7 +141,8 @@ export const COLOR_LABELS = {
   plum: { ar: 'برجندي غامق', en: 'Burgundy' },
   purple: { ar: 'بيربل غامق', en: 'Purple' },
   fuchsia: { ar: 'فوشيا', en: 'Fuchsia' },
-  pink: { ar: 'بيبي بينك', en: 'Baby Pink' },
+  pink: { ar: 'روز / بينك', en: 'Rose Pink' },
+  mauve: { ar: 'موف فاتح', en: 'Light Mauve' },
   brown: { ar: 'بني شوكولاتة', en: 'Espresso Brown' },
   havana: { ar: 'هافان محروق', en: 'Havana Brown' },
   mocha: { ar: 'موكا توب', en: 'Mocha Taupe' },
@@ -152,7 +154,7 @@ export const COLOR_LABELS = {
   'wash-green': { ar: 'محجر مخضر', en: 'Stonewashed Green' },
 };
 
-const LIGHT_COLOR_IDS = new Set(['beige', 'offwhite', 'white', 'lightgray', 'chanieh', 'pink']);
+const LIGHT_COLOR_IDS = new Set(['beige', 'offwhite', 'white', 'lightgray', 'chanieh', 'pink', 'mauve']);
 
 const ORDER_ID_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
